@@ -16,6 +16,7 @@ import {baixarCSV} from './telas/caixa.js';
 import {saveCfg} from './telas/configuracoes.js';
 import {HIST,descReg,loadHist,verHist} from './telas/historico.js';
 import {csvRel,csvTit} from './telas/relatorios.js';
+import {SEP,chaveMat} from './telas/estoque.js';
 import {NOMEOP,rotOp} from './regras.js';
 import {addMonths,brl,esc,num} from './util.js';
 
@@ -46,6 +47,10 @@ document.addEventListener('click',async e=>{
     case 'chqOk':formCompensar(id);break;case 'chqDados':formDadosCheque(id);break;case 'chqPrazo':formReprogramar(id);break;
     case 'chqDesfazer':if(await ask('Desfazer compensação','O cheque volta para a lista de a compensar e o valor sai do saldo do caixa.',[{label:'Desfazer',cls:'danger',v:true}]))await desfazerCompensacao(id);break;
     case 'cadFiltro':UI.cadFiltro=b.dataset.v;render();break;
+    case 'estSel':{const k=b.dataset.v,l=UI.estSel||[];UI.estSel=l.includes(k)?l.filter(x=>x!==k):[...l,k];render();break}
+    case 'estSelTipo':{const ks=[...b.parentElement.querySelectorAll('.mat-chip')].map(x=>x.dataset.v),l=UI.estSel||[];
+      UI.estSel=ks.every(k=>l.includes(k))?l.filter(x=>!ks.includes(x)):[...new Set([...l,...ks])];render();break}
+    case 'estLimpar':UI.estSel=[];render();break;
     case 'opTipo':UI.opTipo=b.dataset.v;render();break;
     case 'novoTitulo':formTitulo(b.dataset.lado);break;case 'editTitulo':formTitulo(null,id);break;
     case 'baixar':formBaixa(id);break;case 'estornar':await estornar(id);break;case 'delTitulo':await delTitulo(id);break;
@@ -78,7 +83,7 @@ document.addEventListener('click',async e=>{
         if(campo==='categoria'){for(const col of ['movimentos','titulos'])for(const x of S[col].filter(x=>x.categoria===old)){await put(col,{...x,categoria:v});n++}}
         else{for(const col of ['compras','vendas'])for(const x of S[col].filter(x=>(x.itens||[]).some(it=>it[campo]===old))){await put(col,{...x,itens:x.itens.map(it=>it[campo]===old?{...it,[campo]:v}:it)});n++}
           for(const x of S.ajustes.filter(x=>x[campo]===old)){await put('ajustes',{...x,[campo]:v});n++}
-          if(UI.estCor===old)UI.estCor=v;if(UI.estTipo===old)UI.estTipo=v}
+          if(UI.estSel)UI.estSel=UI.estSel.map(x=>{const [t,c]=x.split(SEP);return campo==='tipo'?chaveMat(t===old?v:t,c):chaveMat(t,c===old?v:c)})}
         toast(`Renomeado${n?` · ${n} lançamento(s) atualizado(s)`:''}`)}});break}
     case 'cfgDel':{const k=b.dataset.k;const l=cfg()[k].slice();l.splice(+b.dataset.i,1);await saveCfg({[k]:l});break}
     case 'limparEx':{if(!await ask('Remover dados de exemplo','Todos os registros marcados como exemplo serão apagados. Os dados que você lançou continuam.',[{label:'Remover exemplos',cls:'danger',v:true}]))break;
@@ -93,8 +98,6 @@ document.addEventListener('change',e=>{const a=e.target.dataset?.act;
   if(a==='histCol'){UI.histCol=e.target.value;loadHist(true)}
   if(a==='fConta'){UI.filtroConta=e.target.value;render()}
   if(a==='fForma'){UI.filtroForma=e.target.value;render()}
-  if(a==='estTipo'){UI.estTipo=e.target.value;render()}
-  if(a==='estCor'){UI.estCor=e.target.value;render()}
   if(a==='estZero'){UI.estZero=e.target.checked;render()}});
 let bt=null;document.addEventListener('input',e=>{if(e.target.id==='busca'){UI.busca=e.target.value;clearTimeout(bt);bt=setTimeout(render,180)}});
 document.addEventListener('submit',async e=>{const f=e.target.closest('[data-form]');if(!f)return;e.preventDefault();
