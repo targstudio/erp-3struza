@@ -1,5 +1,6 @@
 import {S,byId,parcNome} from './dados.js';
-import {TITLES,go} from './estado.js';
+import {TITLES,UI,go} from './estado.js';
+import {render} from './render.js';
 import {formConta} from './forms/conta.js';
 import {formMov} from './forms/movimento.js';
 import {formOp} from './forms/operacao.js';
@@ -74,7 +75,10 @@ function abrirBusca(){
       return h+`<div class="busca-it${i===sel?' on':''}" role="option" aria-selected="${i===sel}" data-i="${i}"><svg viewBox="0 0 24 24">${ICON[x.ic]||ICON.painel}</svg><div><div>${esc(x.txt)}</div>${x.sub?`<small>${esc(x.sub)}</small>`:''}</div></div>`}).join('')
       :'<div class="busca-vazio">Nada encontrado.</div>';
     box.querySelector('.on')?.scrollIntoView({block:'nearest'})};
-  const atualizar=()=>{res=filtrar(lista,inp.value);sel=0;desenhar()};
+  const atualizar=()=>{const q=inp.value.trim();res=filtrar(lista,q);
+    // atalho para a pesquisa de pagamentos do Caixa (todos os caixas, todos os períodos)
+    if(q)res.push({grupo:'Pagamentos e recebimentos',txt:`Pesquisar “${q}” nos pagamentos de todos os caixas`,ic:'caixa',fn:()=>{go('caixa');UI.busca=q;UI.filtroConta='';UI.filtroForma='';render()}});
+    sel=0;desenhar()};
   const fechar=()=>{ov.remove();aberto=null};
   const escolher=i=>{const x=res[i];if(!x)return;fechar();x.fn()};
   inp.addEventListener('input',atualizar);

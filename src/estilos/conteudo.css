@@ -113,3 +113,7 @@ input.search,select.f{border:1px solid var(--line);border-radius:7px;padding:7px
 #view.ocultar [data-tip]{pointer-events:none}
 .btn.olho{padding-left:10px;padding-right:10px}
 tr.late td{background:var(--notice)}
+/* pesquisa de pagamentos no Caixa */
+input.cx-busca{min-width:280px;flex:1 1 280px}
+.cx-res{margin:0 0 10px;padding:9px 12px;border-radius:8px;background:var(--accent-soft);color:var(--text,inherit);font-size:13.5px}
+.cx-res .link{margin-left:6px}
