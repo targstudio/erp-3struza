@@ -113,3 +113,11 @@ input.search,select.f{border:1px solid var(--line);border-radius:7px;padding:7px
 #view.ocultar [data-tip]{pointer-events:none}
 .btn.olho{padding-left:10px;padding-right:10px}
 tr.late td{background:var(--notice)}
+/* estoque: escolher vários materiais */
+.mat-filtro{display:flex;flex-direction:column;gap:8px;padding:4px 0 14px}
+.mat-linha{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.mat-tipo,.mat-chip{border:1px solid var(--line);background:var(--surface);border-radius:20px;padding:5px 12px;font-size:13px;cursor:pointer;color:inherit;display:inline-flex;align-items:center}
+.mat-tipo{font-weight:700;min-width:120px;justify-content:center}
+.mat-tipo.on,.mat-chip.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600}
+.mat-res{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;font-size:13.5px;background:var(--accent-soft);border-radius:8px;padding:8px 12px}
+.mat-res .btn{margin-left:auto}
