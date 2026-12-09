@@ -40,6 +40,7 @@ document.addEventListener('click',async e=>{
     case 'csv':baixarCSV();break;case 'extratoImp':extratoCaixa();break;
     case 'csvTit':csvTit(b.dataset.lado);break;case 'csvRel':csvRel(b.dataset.k);break;case 'recibo':recibo(b.dataset.col,id);break;case 'romaneio':romaneio(id);break;
     case 'backup':baixarBackup();break;case 'backupJson':baixarBackupJSON();break;
+    case 'limparBusca':UI.busca='';render();break;
     case 'caixaMais':UI.caixaLim=(UI.caixaLim||200)+500;render();break;
     case 'filtroT':UI.filtroT=b.dataset.v;render();break;
     case 'chqFiltro':UI.chqFiltro=b.dataset.v;render();break;
