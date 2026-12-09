@@ -12,7 +12,7 @@ function relDados(){
   let receita=0,custo=0,semCusto=false;
   vendas.forEach(v=>{const m=margemVenda(v,cm);receita+=num(v.total);custo+=m.custo;semCusto=semCusto||m.semCusto;
     const c=cli.get(v.parceiroId)||{n:0,kg:0,total:0,margem:0};c.n++;c.kg+=num(v.totalKg);c.total+=num(v.total);c.margem+=m.margem;cli.set(v.parceiroId,c);
-    const fdv=fatorDesc(v);(v.itens||[]).forEach(it=>{const k=it.tipo+'|'+it.cor;const ck=custoItem(cm,it);const e=mat.get(k)||{tipo:it.tipo,cor:it.cor,kg:0,receita:0,custo:0};
+    const fdv=fatorDesc(v);(v.itens||[]).forEach((it,i)=>{const k=it.tipo+'|'+it.cor;const ck=custoItem(cm,it,v,i);const e=mat.get(k)||{tipo:it.tipo,cor:it.cor,kg:0,receita:0,custo:0};
       e.kg+=num(it.kg);e.receita+=num(it.kg)*num(it.precoKg)*fdv;e.custo+=num(it.kg)*ck;mat.set(k,e)})});
   compras.forEach(c=>{const e=forn.get(c.parceiroId)||{n:0,kg:0,total:0};e.n++;e.kg+=num(c.totalKg);e.total+=num(c.total);forn.set(c.parceiroId,e)});
   // despesas e outras receitas pelo caixa (compra e venda de material ficam de fora: já entram pelo custo e pelas vendas)
