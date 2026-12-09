@@ -26,24 +26,34 @@ const stockKey=it=>[it.tipo,it.cor,it.embalagem,it.embalagem==='granel'?0:num(it
 function estoque(){
   const m=new Map();
   const ensure=it=>{const k=stockKey(it);if(!m.has(k))m.set(k,{key:k,tipo:it.tipo,cor:it.cor,embalagem:it.embalagem,pesoUn:it.embalagem==='granel'?0:num(it.pesoUn),kg:0,un:0});return m.get(k)};
-  const custo=new Map();
-  const addCusto=(it,kg,valor)=>{const k=it.tipo+'|'+it.cor;const c=custo.get(k)||{kg:0,v:0};c.kg+=kg;c.v+=valor;custo.set(k,c)};
-  S.compras.forEach(c=>(c.itens||[]).forEach(it=>{const e=ensure(it);e.kg+=num(it.kg);e.un+=num(it.qtd);addCusto(it,num(it.kg),num(it.kg)*num(it.precoKg))}));
-  S.ajustes.forEach(a=>{const e=ensure(a);const s=a.sentido==='saida'?-1:1;e.kg+=s*num(a.kg);e.un+=s*num(a.qtd);if(s>0&&num(a.custoKg))addCusto(a,num(a.kg),num(a.kg)*num(a.custoKg))});
+  S.compras.forEach(c=>(c.itens||[]).forEach(it=>{const e=ensure(it);e.kg+=num(it.kg);e.un+=num(it.qtd)}));
+  S.ajustes.forEach(a=>{const e=ensure(a);const s=a.sentido==='saida'?-1:1;e.kg+=s*num(a.kg);e.un+=s*num(a.qtd)});
   S.vendas.forEach(v=>(v.itens||[]).forEach(it=>{const e=ensure(it);e.kg-=num(it.kg);e.un-=num(it.qtd)}));
-  const tp=new Map();custo.forEach((c,k)=>{const t=k.split('|')[0];const x=tp.get(t)||{kg:0,v:0};x.kg+=c.kg;x.v+=c.v;tp.set(t,x)});
-  const rows=[...m.values()].map(e=>{const c=custo.get(e.tipo+'|'+e.cor);const t=tp.get(e.tipo);e.custoKg=c&&c.kg?c.v/c.kg:t&&t.kg?t.v/t.kg:0;e.valor=e.kg*e.custoKg;return e});
+  const cm=custosMedios();
+  const rows=[...m.values()].map(e=>{e.custoKg=custoItem(cm,e);e.valor=e.kg*e.custoKg;return e});
   rows.sort((a,b)=>a.tipo.localeCompare(b.tipo)||a.cor.localeCompare(b.cor)||a.embalagem.localeCompare(b.embalagem)||a.pesoUn-b.pesoUn);
   return rows;
 }
-// custo médio por kg de cada material + cor (compras e ajustes de entrada com custo)
-function custosMedios(){const m=new Map();const add=(it,kg,v)=>{const k=it.tipo+'|'+it.cor;const c=m.get(k)||{kg:0,v:0};c.kg+=kg;c.v+=v;m.set(k,c)};
-  S.compras.forEach(c=>(c.itens||[]).forEach(it=>add(it,num(it.kg),num(it.kg)*num(it.precoKg))));
-  S.ajustes.forEach(a=>{if(a.sentido!=='saida'&&num(a.custoKg))add(a,num(a.kg),num(a.kg)*num(a.custoKg))});
-  // média só do tipo (sem a cor), para cor que nunca foi comprada; nunca uma média geral misturando grão e moído
-  const tp=new Map();m.forEach((c,k)=>{const t=k.split('|')[0];const e=tp.get(t)||{kg:0,v:0};e.kg+=c.kg;e.v+=c.v;tp.set(t,e)});
-  const out=new Map();m.forEach((c,k)=>out.set(k,c.kg?c.v/c.kg:0));tp.forEach((c,t)=>out.set(t,c.kg?c.v/c.kg:0));return out}
-const custoItem=(cm,it)=>cm.get(it.tipo+'|'+it.cor)||cm.get(it.tipo)||0;
+// custo médio por kg de cada material + cor, MÓVEL (como no estoque de verdade): cada entrada com custo
+// (compra ou ajuste com custo/kg) refaz a média do que está em estoque; a saída (venda, ajuste de saída) tira kg
+// pela média daquele momento, sem mexer na média. Assim o material caro que já foi vendido deixa de pesar no
+// custo do que sobrou. Devolve a média de hoje por 'tipo|cor' e por 'tipo' (cor que nunca foi comprada; nunca
+// uma média geral misturando grão e moído) e, em .venda, o custo de cada item de venda na data em que saiu.
+function custosMedios(){
+  const ev=[];
+  S.compras.forEach(c=>(c.itens||[]).forEach(it=>ev.push({d:c.data||'',t:num(c.criadoEm),s:0,it,kg:num(it.kg),p:num(it.precoKg)})));
+  S.ajustes.forEach(a=>{const sai=a.sentido==='saida';ev.push({d:a.data||'',t:num(a.criadoEm),s:sai?1:0,it:a,kg:num(a.kg),p:sai?0:num(a.custoKg)})});
+  S.vendas.forEach(v=>(v.itens||[]).forEach((it,i)=>ev.push({d:v.data||'',t:num(v.criadoEm),s:1,it,kg:num(it.kg),vk:v.id+'#'+i})));
+  // por dia: primeiro o que entrou, depois o que saiu
+  ev.sort((a,b)=>a.d.localeCompare(b.d)||a.s-b.s||a.t-b.t);
+  const st=new Map(),venda=new Map();const get=k=>{if(!st.has(k))st.set(k,{q:0,m:0});return st.get(k)};
+  const entra=(e,kg,p)=>{if(!p){if(e.m)e.q+=kg;return} // entrada sem custo: soma pela média atual (sem média ainda, fica de fora)
+    if(e.q<=0){e.m=p;e.q+=kg}else{e.m=(e.q*e.m+kg*p)/(e.q+kg);e.q+=kg}};
+  ev.forEach(x=>{if(!x.it.tipo)return;const ec=get(x.it.tipo+'|'+x.it.cor),et=get(x.it.tipo);
+    if(x.s){if(x.vk)venda.set(x.vk,{k:x.it.tipo+'|'+x.it.cor,c:ec.m||et.m});ec.q-=x.kg;et.q-=x.kg}else{entra(ec,x.kg,x.p);entra(et,x.kg,x.p)}});
+  const out=new Map();st.forEach((e,k)=>{if(e.m)out.set(k,e.m)});out.venda=venda;return out}
+// custo/kg do item; com a venda (e a posição do item) usa o custo médio da data da venda
+const custoItem=(cm,it,v,i)=>{const h=v&&v.id&&cm.venda?.get(v.id+'#'+i);return(h&&h.k===it.tipo+'|'+it.cor&&h.c)||cm.get(it.tipo+'|'+it.cor)||cm.get(it.tipo)||0};
 // desconto da venda/orçamento: valor em R$ abatido do total dos itens (o.desconto); o.total já vem com ele descontado
 const brutoItens=o=>r2((o.itens||[]).reduce((a,i)=>a+num(i.kg)*num(i.precoKg),0));
 // fator que leva o preço de cada item ao preço com desconto (1 = sem desconto), rateado pelo valor dos itens
@@ -54,7 +64,7 @@ function porMaterial(ops){const m=new Map();ops.forEach(o=>{const fx=fatorDesc(o
 // tipos de material que o parceiro já comprou ou vendeu com a gente
 const tiposParceiro=(col,pid)=>[...new Set(S[col].filter(x=>x.parceiroId===pid).flatMap(x=>(x.itens||[]).map(i=>i.tipo).filter(Boolean)))];
 // custo estimado e margem de uma venda (custo médio do material)
-function margemVenda(v,cm=custosMedios()){let mat=0,semCusto=false;(v.itens||[]).forEach(it=>{const c=custoItem(cm,it);if(!c)semCusto=true;mat+=num(it.kg)*c});
+function margemVenda(v,cm=custosMedios()){let mat=0,semCusto=false;(v.itens||[]).forEach((it,i)=>{const c=custoItem(cm,it,v,i);if(!c)semCusto=true;mat+=num(it.kg)*c});
   const frete=v.frete?.tipo==='cif'?num(v.frete.valor):0,imposto=r2(num(v.total)*num(v.impostoPct)/100);
   const custo=r2(mat+frete+imposto);return{custo,custoMat:r2(mat),frete,imposto,margem:r2(num(v.total)-custo),semCusto}}
 const ultImposto=()=>{const v=S.vendas.slice().sort((a,b)=>(b.criadoEm||0)-(a.criadoEm||0)).find(v=>num(v.impostoPct));return v?fnum(v.impostoPct,2):''};

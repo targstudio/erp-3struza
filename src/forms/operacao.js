@@ -82,7 +82,7 @@ function formOp(col,id,pre={}){
     const totalVenda=()=>r2(bruto()-descVal()+freteCobrado());
     const lucro=()=>{const ft=freteTipo();$('#frBox').hidden=ft==='nenhum';$('#frContaL').hidden=ft!=='cif'||isO;
       $('#frHint').textContent=isO?(ft==='fob'?'FOB: o cliente paga o frete direto ao transportador. O valor aparece no orçamento.':ft==='cif'?'CIF: a 3STRUZA paga o frete. Não aparece para o cliente; entra só no cálculo do lucro.':''):ft==='cif'?'CIF: a 3STRUZA paga o frete. Não entra no total do cliente nem no romaneio; fica só interno, como custo da venda e, se escolher uma conta, saída do caixa na data da venda.':ft==='fob'?'FOB: o cliente paga o frete direto ao transportador. O valor aparece no romaneio e não entra no lucro.':'';
-      const cm=custosMedios();const v={itens:itens.map(i=>({...i,kg:num(i.kg)})),total:totalVenda(),frete:{tipo:ft,valor:num(fv(f,'freteValor'))},impostoPct:num(fv(f,'impostoPct'))};
+      const cm=custosMedios();const v={id:col==='vendas'?id:null,itens:itens.map(i=>({...i,kg:num(i.kg)})),total:totalVenda(),frete:{tipo:ft,valor:num(fv(f,'freteValor'))},impostoPct:num(fv(f,'impostoPct'))};
       const m=margemVenda(v,cm);const T=v.total,kg=itens.reduce((a,i)=>a+num(i.kg),0);const mat=bruto(),dsc=descVal();
       const alvoM=num(fv(f,'margemAlvo'));const tx=v.impostoPct/100;
       // preço por kg para chegar na margem desejada: T(1-t-a)=custo material+frete CIF
