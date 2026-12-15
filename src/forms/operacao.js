@@ -3,7 +3,7 @@ import {S,byId,cfg,del,parcNome,put} from '../dados.js';
 import {pgBox,pgCollect,pgInit,pgMount,pgTxt} from './pagamento.js';
 import {parcFields} from './parceiro.js';
 import {ask,contaOpts,defaultConta,fv,modal,opt,toast} from '../modal.js';
-import {AVISTA,EMB,FORMA,FORMA_AUTO,FRETE,MEIO,creditoCliente,custosMedios,dispMat,faltaEstoque,genTitulos,linked,margemVenda,proximoNumero,removeLinked,ultImposto,seqDia,proximoSeqDia,codVenda,rotOp} from '../regras.js';
+import {PRAZO,AVISTA,EMB,FORMA,FORMA_AUTO,FRETE,MEIO,creditoCliente,custosMedios,dispMat,faltaEstoque,genTitulos,linked,margemVenda,proximoNumero,removeLinked,ultImposto,seqDia,proximoSeqDia,codVenda,rotOp} from '../regras.js';
 import {$,addDays,addMonths,brl,esc,fd,fkg,fnum,nid,num,r2,today} from '../util.js';
 
 /* --- compra / venda / orçamento ---
@@ -51,7 +51,8 @@ function formOp(col,id,pre={}){
         <div class="fl" style="justify-content:flex-end"><button type="button" class="btn sm" id="usoTudo">Usar o máximo</button></div></div><span class="hint" id="adHint"></span></div>`}
     <div ${isO?'hidden':''}><div class="hint" style="margin-bottom:6px;font-weight:600">Forma de pagamento</div><div class="opts">${Object.entries(FORMA).filter(([k])=>!FORMA_AUTO.has(k)).map(([k,l])=>`<label><input type="radio" name="forma" value="${k}" ${forma0===k?'checked':''}>${l}</label>`).join('')}</div></div>
     <div class="box" id="fpConta" ${isO?'hidden':''}>${pgBox(isC?'Como foi pago (sai de qual conta)':'Como o cliente pagou (entra em qual conta)')}</div>
-    <div class="box" id="fpCred"><div class="row"><label class="fl">Entrada à vista (R$, opcional)<input name="entrada" id="oEntrada" inputmode="decimal" value="${num(o.entrada)?fnum(o.entrada):''}" placeholder="0"></label><label class="fl">Parcelas<input name="parcelas" id="oParcelas" inputmode="numeric" value="${o.parcelas||1}"></label><label class="fl">1º vencimento<input type="date" name="primeiroVenc" id="oVenc" value="${o.primeiroVenc||addDays(today(),30)}"></label></div><div class="hint" id="credPrev"></div></div>
+    <div class="box" id="fpCred"><div class="row"><label class="fl">Entrada à vista (R$, opcional)<input name="entrada" id="oEntrada" inputmode="decimal" value="${num(o.entrada)?fnum(o.entrada):''}" placeholder="0"></label><label class="fl">Parcelas<input name="parcelas" id="oParcelas" inputmode="numeric" value="${o.parcelas||1}"></label><label class="fl">1º vencimento<input type="date" name="primeiroVenc" id="oVenc" value="${o.primeiroVenc||addDays(today(),30)}"></label></div>
+      <div><div class="hint" style="margin-bottom:6px;font-weight:600">${isC?'Como a 3STRUZA vai pagar as parcelas':'Como o cliente vai pagar as parcelas'}</div><div class="opts">${Object.entries(PRAZO).map(([k,l])=>`<label><input type="radio" name="prazoMeio" value="${k}" ${(o.prazoMeio||(id&&o.forma==='credito'?'':'pix'))===k?'checked':''}>${l}</label>`).join('')}</div></div><div class="hint" id="credPrev"></div></div>
     <div class="box" id="fpPerm"><label class="fl">O que foi dado/recebido em troca<input name="permutaDesc" id="oPerm" value="${esc(o.permutaDesc||'')}" placeholder="Ex.: 2 big bags de PP preto moído"></label><span class="hint">Troca/permuta não movimenta o caixa. Se o material dado em troca saiu do estoque, lance também a venda/ajuste correspondente.</span></div>
     <label class="fl">Observações<textarea name="obs" id="oObs">${esc(o.obs||'')}</textarea></label>`,
   {wide:true,onMount:f=>{
@@ -157,6 +158,8 @@ function formOp(col,id,pre={}){
     const primeiroVenc=forma==='credito'?(fv(f,'primeiroVenc')||today()):'';
     // a prazo pode ter entrada à vista; o resto vira parcelas
     const entrada=forma==='credito'?r2(num(fv(f,'entrada'))):0;
+    const prazoMeio=forma==='credito'?(f.elements.prazoMeio.value||''):'';
+    if(forma==='credito'&&!prazoMeio&&!(id&&o.forma==='credito'))throw'Escolha como as parcelas serão pagas: PIX a prazo ou Promissória.';
     // crédito do cliente (adiantamento) usado como abatimento
     const usoAdiant=isC||forma==='permuta'?0:r2(num(fv(f,'usoAdiant')));
     if(usoAdiant<0)throw'Valor do crédito usado inválido.';
@@ -186,13 +189,13 @@ function formOp(col,id,pre={}){
     const numero=id?o.numero:await proximoNumero(col);
     // venda: sequência do dia; muda só se a data mudar
     const seq=isC?undefined:(id&&o.data===data?seqDia(o):proximoSeqDia(data,opId));
-    const rec={...o,id:opId,numero,...(isC?{}:{seqDia:seq}),data,parceiroId,itens:its,total,totalKg,forma:formaRec,contaId,pagamentos,entrada,parcelas,...(isC?{}:{totalMat,desconto,descontoPct,frete,impostoPct,margemAlvo,usoAdiant,...(orc?{orcamentoId:orc.id}:{})}),primeiroVenc,permutaDesc:forma==='permuta'?fv(f,'permutaDesc'):'',obs:fv(f,'obs'),criadoEm:o.criadoEm||Date.now()};
+    const rec={...o,id:opId,numero,...(isC?{}:{seqDia:seq}),data,parceiroId,itens:its,total,totalKg,forma:formaRec,contaId,pagamentos,entrada,parcelas,prazoMeio,...(isC?{}:{totalMat,desconto,descontoPct,frete,impostoPct,margemAlvo,usoAdiant,...(orc?{orcamentoId:orc.id}:{})}),primeiroVenc,permutaDesc:forma==='permuta'?fv(f,'permutaDesc'):'',obs:fv(f,'obs'),criadoEm:o.criadoEm||Date.now()};
     await put(col,rec);
     const pn=parcNome(parceiroId)!=='—'?parcNome(parceiroId):(novoParc?.nome||'');
     const desc=`${rotOp(col,rec)} · ${pn}`;
-    const novasParcelas=(n,valor,venc,ini,tot,grupo)=>genTitulos({lado,descricao:desc,parceiroId,categoria,natureza:isC?'variavel':'',ref:{col,id:opId},criadoEm:Date.now()},'parcelada',n,valor,venc).map((x,i)=>({...x,parcela:ini+i,totalParcelas:tot,grupo:grupo||x.grupo}));
+    const novasParcelas=(n,valor,venc,ini,tot,grupo)=>genTitulos({lado,descricao:desc,parceiroId,prazoMeio,categoria,natureza:isC?'variavel':'',ref:{col,id:opId},criadoEm:Date.now()},'parcelada',n,valor,venc).map((x,i)=>({...x,parcela:ini+i,totalParcelas:tot,grupo:grupo||x.grupo}));
     // parcelas
-    if(plano==='manter'){for(const t of lk.tit)if(t.descricao!==desc||t.parceiroId!==parceiroId)await put('titulos',{...t,descricao:desc,parceiroId})}
+    if(plano==='manter'){for(const t of lk.tit)if(t.descricao!==desc||t.parceiroId!==parceiroId||(!t.pago&&(t.prazoMeio||'')!==prazoMeio))await put('titulos',{...t,descricao:desc,parceiroId,...(t.pago?{}:{prazoMeio})})}
     else if(plano==='refazerAbertas'){
       for(const t of lk.tit.filter(t=>!t.pago))await del('titulos',t.id);
       const ord=pagos.slice().sort((a,b)=>a.vencimento.localeCompare(b.vencimento));

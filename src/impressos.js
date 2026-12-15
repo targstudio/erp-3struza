@@ -3,7 +3,7 @@ import {UI,periodo} from './estado.js';
 import {pgTxt} from './forms/pagamento.js';
 import {ORDEM,TIPOREC,recebidosPorConta} from './cheques.js';
 import {modal} from './modal.js';
-import {EMB,FORMA,FRETE,brutoItens,linked,codVenda,creditoCliente,rotOp,TIPOCONTA} from './regras.js';
+import {PRAZO,EMB,FORMA,FRETE,brutoItens,linked,codVenda,creditoCliente,rotOp,TIPOCONTA} from './regras.js';
 import {brl,esc,fd,fkg,fnum,num,today} from './util.js';
 
 /* ---------- Recibo / comprovante para imprimir ---------- */
@@ -90,7 +90,7 @@ function romaneio(id){
 function recibo(col,id){
   const o=byId(col,id);if(!o)return;const isC=col==='compras';const p=byId('parceiros',o.parceiroId)||{};const{tit}=linked(id);
   const logo=document.querySelector('.login-logo')?.src||'';
-  const pag=o.forma==='credito'?`${num(o.entrada)?`Entrada de ${brl(o.entrada)} + `:''}${tit.length} parcela(s): `+tit.slice().sort((a,b)=>a.parcela-b.parcela).map(t=>`${t.parcela}ª ${fd(t.vencimento)} ${brl(t.valor)}${t.pago?' (paga)':''}`).join(' · '):o.forma==='permuta'?'Troca / permuta'+(o.permutaDesc?': '+esc(o.permutaDesc):''):FORMA[o.forma];
+  const pag=o.forma==='credito'?`${num(o.entrada)?`Entrada de ${brl(o.entrada)} + `:''}${tit.length} parcela(s)${PRAZO[o.prazoMeio]?' por '+PRAZO[o.prazoMeio]:''}: `+tit.slice().sort((a,b)=>a.parcela-b.parcela).map(t=>`${t.parcela}ª ${fd(t.vencimento)} ${brl(t.valor)}${t.pago?' (paga)':''}`).join(' · '):o.forma==='permuta'?'Troca / permuta'+(o.permutaDesc?': '+esc(o.permutaDesc):''):FORMA[o.forma];
   const uso=num(o.usoAdiant);
   const html=`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${rotOp(col,o)} · 3STRUZA</title><style>
     body{font-family:Inter,system-ui,Arial,sans-serif;color:#1d2330;margin:32px;font-size:13px}h1{font-size:20px;margin:0}table{width:100%;border-collapse:collapse;margin:16px 0}

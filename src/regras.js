@@ -20,6 +20,8 @@ const FORMA={dinheiro:'Dinheiro',pix:'PIX',cheque:'Cheque',cartao:'Cartão de cr
 // formas que não aparecem para escolher: são definidas pelo próprio lançamento
 const FORMA_AUTO=new Set(['misto','adiantamento']);
 const MEIO={dinheiro:'Dinheiro',pix:'PIX',cheque:'Cheque',cartao:'Cartão de crédito'};const AVISTA=new Set(['dinheiro','pix','cheque','cartao','misto']);
+// como as parcelas a prazo serão pagas
+const PRAZO={pix:'PIX a prazo',promissoria:'Promissória'};
 const TIPOCONTA={banco:'Banco · C/C',gaveta:'Físico · Gaveta',credito:'Crédito com terceiro'};
 const stockKey=it=>[it.tipo,it.cor,it.embalagem,it.embalagem==='granel'?0:num(it.pesoUn)].join('|');
 
@@ -151,4 +153,4 @@ function genTitulos(base,modo,n,valor,venc){
   return out;
 }
 
-export {brutoItens,fatorDesc,saldoConta,saldoTotal,statusT,STATUS_PILL,pillT,EMB,FORMA,FORMA_AUTO,NOMEOP,creditoCliente,creditosClientes,statusOrc,MEIO,AVISTA,TIPOCONTA,stockKey,estoque,custosMedios,custoItem,porMaterial,tiposParceiro,margemVenda,ultImposto,FRETE,dispMat,faltaEstoque,proximoNumero,seqDia,proximoSeqDia,codVenda,rotOp,linked,removeLinked,renovando,renovar,genTitulos,caixaPrevisto,vendasPorMes};
+export {PRAZO,brutoItens,fatorDesc,saldoConta,saldoTotal,statusT,STATUS_PILL,pillT,EMB,FORMA,FORMA_AUTO,NOMEOP,creditoCliente,creditosClientes,statusOrc,MEIO,AVISTA,TIPOCONTA,stockKey,estoque,custosMedios,custoItem,porMaterial,tiposParceiro,margemVenda,ultImposto,FRETE,dispMat,faltaEstoque,proximoNumero,seqDia,proximoSeqDia,codVenda,rotOp,linked,removeLinked,renovando,renovar,genTitulos,caixaPrevisto,vendasPorMes};

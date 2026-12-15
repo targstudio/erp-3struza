@@ -1,6 +1,6 @@
 import {S,contaNome,parcNome} from '../dados.js';
 import {UI,monthCtl} from '../estado.js';
-import {pillT} from '../regras.js';
+import {PRAZO,pillT} from '../regras.js';
 import {histBtn} from './historico.js';
 import {pgCurto} from '../forms/pagamento.js';
 import {chequeTxt,ehCheque,semDados,statusCheque,venceCheque} from '../cheques.js';
@@ -35,7 +35,7 @@ function vTitulos(lado){
   const pago=doMes.filter(x=>x.pago&&!x.chqPend).reduce((a,x)=>a+num(x.valor),0);
   const fixas=doMes.filter(x=>!x.chq&&x.natureza==='fixa').reduce((a,x)=>a+num(x.valor),0);
   const verbo=lado==='pagar'?'Pagar':'Receber';
-  const modoPill=x=>x.renova?`<span class="pill p-info">Mensal · renova sozinho</span>`:x.modo==='recorrente'?`<span class="pill p-info">Recorrente ${x.parcela}/${x.totalParcelas}</span>`:x.modo==='parcelada'?`<span class="pill p-info">Parcela ${x.parcela}/${x.totalParcelas}</span>`:'';
+  const modoPill=x=>x.renova?`<span class="pill p-info">Mensal · renova sozinho</span>`:x.modo==='recorrente'?`<span class="pill p-info">Recorrente ${x.parcela}/${x.totalParcelas}</span>`:x.modo==='parcelada'?`<span class="pill p-info">Parcela ${x.parcela}/${x.totalParcelas}</span>`+(PRAZO[x.prazoMeio]?` <span class="pill p-grey">${PRAZO[x.prazoMeio]}</span>`:''):'';
   return{sub:lado==='pagar'?'Despesas fixas, variáveis, recorrentes e parceladas':'Recebimentos únicos e parcelados',
     actions:`<button class="btn" data-act="csvTit" data-lado="${lado}">Baixar CSV</button><button class="btn pri" data-act="novoTitulo" data-lado="${lado}">+ Nova conta a ${lado}</button>`,html:`
   <div class="grid kpis">
