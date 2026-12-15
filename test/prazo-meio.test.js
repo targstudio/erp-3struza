@@ -54,3 +54,32 @@ describe('venda a prazo antiga, sem forma das parcelas',()=>{
     expect(S.titulos.find(t=>t.id==='t1').prazoMeio).toBeUndefined();
   });
 });
+
+import {porExtenso} from '../src/util.js';
+import {promissorias} from '../src/impressos.js';
+
+describe('valor por extenso',()=>{
+  it.each([[1,'um real'],[0.5,'cinquenta centavos'],[100,'cem reais'],[101.01,'cento e um reais e um centavo'],[1000,'mil reais'],
+    [1500,'mil e quinhentos reais'],[11734,'onze mil, setecentos e trinta e quatro reais'],[12574.5,'doze mil, quinhentos e setenta e quatro reais e cinquenta centavos'],
+    [2000000,'dois milhões de reais'],[1200300,'um milhão, duzentos mil e trezentos reais']])('%s',(v,t)=>expect(porExtenso(v)).toBe(t));
+});
+
+describe('nota promissória',()=>{
+  beforeEach(()=>montar({...base(venda({forma:'credito',prazoMeio:'promissoria',contaId:'',pagamentos:[],parcelas:2})),
+    parceiros:[{id:'cli',nome:'Cliente X',documento:'123.456.789-00',cliente:true,cidade:'Campinas',uf:'SP'}],
+    config:[{id:'geral',empresa:{nome:'3STRUZA LTDA',documento:'12.345.678/0001-90',cidade:'Sumaré',uf:'SP'}}],
+    titulos:[{id:'t1',lado:'receber',valor:1500,vencimento:'2027-01-10',parcela:1,totalParcelas:2,parceiroId:'cli',prazoMeio:'promissoria',ref:{col:'vendas',id:'v1'}},
+      {id:'t2',lado:'receber',valor:1500,vencimento:'2027-02-10',parcela:2,totalParcelas:2,parceiroId:'cli',prazoMeio:'promissoria',ref:{col:'vendas',id:'v1'}}]}));
+
+  it('sai uma nota por parcela, com cliente devedor e 3STRUZA credora',()=>{
+    promissorias(['t2','t1']);
+    const html=$('#impFrame').srcdoc;
+    expect(html.match(/class="np"/g)).toHaveLength(2);
+    expect(html.indexOf('Nº 1/2')).toBeLessThan(html.indexOf('Nº 2/2'));
+    expect(html).toContain('No dia <b>10 de janeiro de 2027</b>');
+    expect(html).toContain('a <b>3STRUZA LTDA</b>, CPF/CNPJ 12.345.678/0001-90');
+    expect(html).toContain('mil e quinhentos reais');
+    expect(html).toContain('123.456.789-00');
+    expect(html).toContain('Sumaré/SP');
+  });
+});

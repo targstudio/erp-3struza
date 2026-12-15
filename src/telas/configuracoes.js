@@ -4,7 +4,7 @@ import {brl,esc,fnum,swatch} from '../util.js';
 
 /* ---------- Configurações ---------- */
 function vConfig(){
-  const c=cfg();
+  const c=cfg();const e={nome:'3STRUZA',...(c.empresa||{})};
   const listEd=(k,l)=>`<div class="card"><div class="card-h"><h2>${l}</h2></div><div class="card-b" style="display:flex;flex-direction:column;gap:10px">
     <div style="display:flex;flex-wrap:wrap;gap:6px">${c[k].map((v,i)=>`<span class="pill p-grey" style="font-size:13px;padding:4px 6px 4px 10px">${k==='cores'?swatch(v):''}<button class="link" style="color:inherit" data-act="cfgRen" data-k="${k}" data-i="${i}" title="Renomear">${esc(v)}</button> <button class="link" style="color:var(--muted);margin-left:4px" data-act="cfgDel" data-k="${k}" data-i="${i}" aria-label="Remover ${esc(v)}">×</button></span>`).join('')}</div>
     <div class="muted" style="font-size:12.5px">Clique num nome para renomear. Os lançamentos já feitos são atualizados junto.</div>
@@ -22,7 +22,12 @@ function vConfig(){
   <div class="card"><div class="card-h"><h2>Pesos padrão das embalagens</h2></div><form class="card-b" data-form="cfgPesos" style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end">
     <label class="fl">Saco (kg)<input name="pesoSaco" id="cfgSaco" inputmode="decimal" value="${fnum(c.pesoSaco)}"></label>
     <label class="fl">Big Bag (kg)<input name="pesoBag" id="cfgBag" inputmode="decimal" value="${fnum(c.pesoBag)}"></label>
-    <button class="btn">Salvar pesos</button></form></div>`};
+    <button class="btn">Salvar pesos</button></form></div>
+  <div class="card"><div class="card-h"><h2>Dados da empresa</h2></div><form class="card-b" data-form="cfgEmpresa" style="display:flex;flex-direction:column;gap:12px">
+    <span class="hint">Saem na nota promissória (como credor numa venda e como devedor numa compra).</span>
+    <div class="row"><label class="fl">Razão social<input name="nome" id="cfgEmpNome" value="${esc(e.nome||'')}"></label><label class="fl">CNPJ<input name="documento" id="cfgEmpDoc" value="${esc(e.documento||'')}"></label></div>
+    <div class="row"><label class="fl">Endereço<input name="endereco" id="cfgEmpEnd" value="${esc(e.endereco||'')}"></label><label class="fl">Cidade<input name="cidade" id="cfgEmpCid" value="${esc(e.cidade||'')}"></label><label class="fl">UF<input name="uf" id="cfgEmpUf" maxlength="2" value="${esc(e.uf||'')}"></label></div>
+    <div><button class="btn">Salvar dados da empresa</button></div></form></div>`};
 }
 async function saveCfg(patch){const c={...cfg(),...patch,id:'geral'};await put('config',c)}
 

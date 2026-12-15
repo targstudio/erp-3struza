@@ -8,7 +8,7 @@ import {delOp,formOp} from './forms/operacao.js';
 import {delAdiant,formAdiant} from './forms/adiantamento.js';
 import {formParc,verParc} from './forms/parceiro.js';
 import {delTitulo,estornar,formBaixa,formTitulo} from './forms/titulo.js';
-import {extratoCaixa,orcamento,recibo,reciboAdiant,romaneio} from './impressos.js';
+import {extratoCaixa,orcamento,promissorias,recibo,reciboAdiant,romaneio} from './impressos.js';
 import {ask,fv,modal,modalClose,toast} from './modal.js';
 import {render} from './render.js';
 import {desfazerCompensacao,formCompensar,formDadosCheque,formReprogramar} from './cheques.js';
@@ -39,6 +39,8 @@ document.addEventListener('click',async e=>{
     case 'per':UI.per=b.dataset.v;render();break;
     case 'csv':baixarCSV();break;case 'extratoImp':extratoCaixa();break;
     case 'csvTit':csvTit(b.dataset.lado);break;case 'csvRel':csvRel(b.dataset.k);break;case 'recibo':recibo(b.dataset.col,id);break;case 'romaneio':romaneio(id);break;
+    case 'npOp':{const ts=S.titulos.filter(t=>t.ref?.col===b.dataset.col&&t.ref.id===id&&!t.pago);promissorias((ts.length?ts:S.titulos.filter(t=>t.ref?.col===b.dataset.col&&t.ref.id===id)).map(t=>t.id));break}
+    case 'npTit':promissorias([id]);break;
     case 'backup':baixarBackup();break;case 'backupJson':baixarBackupJSON();break;
     case 'limparBusca':UI.busca='';render();break;
     case 'caixaMais':UI.caixaLim=(UI.caixaLim||200)+500;render();break;
@@ -102,6 +104,7 @@ document.addEventListener('change',e=>{const a=e.target.dataset?.act;
 let bt=null;document.addEventListener('input',e=>{if(e.target.id==='busca'){UI.busca=e.target.value;clearTimeout(bt);bt=setTimeout(render,180)}});
 document.addEventListener('submit',async e=>{const f=e.target.closest('[data-form]');if(!f)return;e.preventDefault();
   try{if(f.dataset.form==='cfgAdd'){const k=f.dataset.k;const v=f.elements.v.value.trim();if(!v)return;const l=cfg()[k];if(l.includes(v)){toast('Já existe');return}await saveCfg({[k]:[...l,v]});toast('Adicionado')}
+  if(f.dataset.form==='cfgEmpresa'){const v=k=>f.elements[k].value.trim();await saveCfg({empresa:{nome:v('nome')||'3STRUZA',documento:v('documento'),endereco:v('endereco'),cidade:v('cidade'),uf:v('uf').toUpperCase()}});toast('Dados da empresa salvos')}
   if(f.dataset.form==='cfgPesos'){await saveCfg({pesoSaco:num(f.elements.pesoSaco.value)||25,pesoBag:num(f.elements.pesoBag.value)||1000});toast('Pesos salvos')}}catch(ex){toast('Erro: '+(ex?.message||ex))}});
 
 export {bt};
