@@ -16,9 +16,9 @@ const statusT=t=>t.pago?'pago':(t.vencimento<today()?'atrasado':'aberto');
 const STATUS_PILL={pago:['p-ok','Pago'],atrasado:['p-late','Atrasado'],aberto:['p-open','Em aberto']};
 function pillT(t){const s=statusT(t);const[k,l]=STATUS_PILL[s];return `<span class="pill ${k}">${t.lado==='receber'&&s==='pago'?'Recebido':l}</span>`}
 const EMB={saco:'Saco',bigbag:'Big Bag',granel:'Granel'};
-const FORMA={dinheiro:'Dinheiro',pix:'PIX',cheque:'Cheque',cartao:'Cartão de crédito',permuta:'Troca / Permuta',credito:'Crédito (a prazo)',pixprazo:'PIX a prazo',promissoria:'Promissória',misto:'Vários',adiantamento:'Adiantamento do cliente'};
+const FORMA={dinheiro:'Dinheiro',pix:'PIX',cheque:'Cheque',cartao:'Cartão de crédito',permuta:'Troca / Permuta',credito:'Crédito (a prazo)',pixprazo:'PIX a prazo',promissoria:'Promissória',misto:'Vários',adiantamento:'Adiantamento do cliente',troca:'Troca de cheque devolvido'};
 // formas que não aparecem para escolher: são definidas pelo próprio lançamento
-const FORMA_AUTO=new Set(['misto','adiantamento','pixprazo','promissoria']);
+const FORMA_AUTO=new Set(['misto','adiantamento','pixprazo','promissoria','troca']);
 // linhas de pagamento a prazo dentro de uma venda/compra à vista: não entram no caixa, viram conta a receber/pagar
 const MEIO_PRAZO={pixprazo:'PIX a prazo',promissoria:'Promissória'};const PRAZO_DE={pixprazo:'pix',promissoria:'promissoria'};
 const MEIO={dinheiro:'Dinheiro',pix:'PIX',cheque:'Cheque',cartao:'Cartão de crédito'};const AVISTA=new Set(['dinheiro','pix','cheque','cartao','misto']);
@@ -106,11 +106,13 @@ const NOMEOP={compras:'a compra',vendas:'a venda',orcamentos:'o orçamento',adia
 function creditoCliente(pid,ignoreVendaId){let s=0;
   S.adiantamentos.forEach(a=>{if(a.parceiroId===pid)s+=(a.tipo==='devolucao'?-1:1)*num(a.valor)});
   S.vendas.forEach(v=>{if(v.parceiroId===pid&&v.id!==ignoreVendaId)s-=num(v.usoAdiant)});
+  // crédito usado para cobrir cheques que voltaram (troca de cheques devolvidos)
+  (S.trocas||[]).forEach(t=>{if(t.parceiroId===pid)s-=num(t.usoCredito)});
   return r2(s)}
 // saldo de crédito de todos os clientes que têm algum movimento de adiantamento
-function creditosClientes(){const ids=new Set([...S.adiantamentos.map(a=>a.parceiroId),...S.vendas.filter(v=>num(v.usoAdiant)).map(v=>v.parceiroId)]);
+function creditosClientes(){const ids=new Set([...S.adiantamentos.map(a=>a.parceiroId),...S.vendas.filter(v=>num(v.usoAdiant)).map(v=>v.parceiroId),...(S.trocas||[]).filter(t=>num(t.usoCredito)).map(t=>t.parceiroId)]);
   return[...ids].map(id=>{const ad=S.adiantamentos.filter(a=>a.parceiroId===id);const soma=t=>r2(ad.filter(a=>(a.tipo||'entrada')===t).reduce((x,a)=>x+num(a.valor),0));
-    return{id,recebido:soma('entrada'),devolvido:soma('devolucao'),usado:r2(S.vendas.filter(v=>v.parceiroId===id).reduce((x,v)=>x+num(v.usoAdiant),0)),saldo:creditoCliente(id)}})}
+    return{id,recebido:soma('entrada'),devolvido:soma('devolucao'),usado:r2(S.vendas.filter(v=>v.parceiroId===id).reduce((x,v)=>x+num(v.usoAdiant),0)+(S.trocas||[]).filter(t=>t.parceiroId===id).reduce((x,t)=>x+num(t.usoCredito),0)),saldo:creditoCliente(id)}})}
 // orçamento: aberto, vencido (passou da validade) ou vendido (virou venda que ainda existe)
 function statusOrc(o,hoje=today()){if(o.vendaId&&S.vendas.some(v=>v.id===o.vendaId))return'vendido';return o.validade&&o.validade<hoje?'vencido':'aberto'}
 function linked(refId){
@@ -137,7 +139,7 @@ function caixaPrevisto(dias=30,hoje=today()){
   for(const t of S.titulos){if(t.pago)continue;const d=t.vencimento<hoje?hoje:t.vencimento;if(d>fim)continue;
     const x=porDia.get(d)||{ent:0,sai:0,atras:0};const v=num(t.valor);if(t.lado==='receber')x.ent+=v;else x.sai+=v;if(t.vencimento<hoje)x.atras++;porDia.set(d,x)}
   // cheques a compensar entram no dia do vencimento (vencidos e não confirmados, hoje)
-  for(const m of S.movimentos){if(!m.pendente)continue;const vc=m.venceEm||m.cheque?.bomPara||m.data;const d=vc<hoje?hoje:vc;if(d>fim)continue;
+  for(const m of S.movimentos){if(!m.pendente||m.devolvido)continue;const vc=m.venceEm||m.cheque?.bomPara||m.data;const d=vc<hoje?hoje:vc;if(d>fim)continue;
     const x=porDia.get(d)||{ent:0,sai:0,atras:0};if(m.tipo==='saida')x.sai+=num(m.valor);else x.ent+=num(m.valor);if(vc<hoje)x.atras++;porDia.set(d,x)}
   let saldo=saldoTotal();const out=[];
   for(let i=0;i<=dias;i++){const d=addDays(hoje,i);const x=porDia.get(d)||{ent:0,sai:0,atras:0};saldo+=x.ent-x.sai;out.push({data:d,ent:r2(x.ent),sai:r2(x.sai),atras:x.atras,saldo:r2(saldo)})}

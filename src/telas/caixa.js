@@ -44,7 +44,7 @@ function vCaixa(){
   <div class="grid kpis">
     <div class="kpi hl"><span>Saldo total</span><b>${brl(saldoTotal())}</b><small>Soma de todos os locais</small></div>
     ${grupos.map(g=>{const cs=contas.filter(c=>c.tipo===g);return `<div class="kpi"><span>${TIPOCONTA[g]}</span><b>${brl(cs.reduce((a,c)=>a+saldoConta(c.id),0))}</b><small>${cs.length} conta(s)</small></div>`}).join('')}
-    ${(()=>{const p=S.movimentos.filter(m=>m.pendente);if(!p.length)return'';const r=p.filter(m=>m.tipo!=='saida').reduce((a,m)=>a+num(m.valor),0),e=p.filter(m=>m.tipo==='saida').reduce((a,m)=>a+num(m.valor),0);
+    ${(()=>{const p=S.movimentos.filter(m=>m.pendente&&!m.devolvido);if(!p.length)return'';const r=p.filter(m=>m.tipo!=='saida').reduce((a,m)=>a+num(m.valor),0),e=p.filter(m=>m.tipo==='saida').reduce((a,m)=>a+num(m.valor),0);
       return `<div class="kpi"><span>Cheques a compensar</span><b>${brl(r-e)}</b><small>${p.length} cheque(s) fora do saldo · <button class="link" data-go="cheques">ver cheques</button></small></div>`})()}
   </div>
   <div class="grid accts">${contas.map(c=>`<div class="acct"><div class="t"><span class="dot d-${c.tipo}"></span>${TIPOCONTA[c.tipo]}</div><div class="n">${esc(c.nome)}</div>${c.detalhe?`<div class="muted" style="font-size:13px">${esc(c.detalhe)}</div>`:''}<b class="num ${saldoConta(c.id)<0?'neg':''}">${brl(saldoConta(c.id))}</b>${recTags(c.id)}<div><button class="link" data-act="filtroConta" data-id="${c.id}">${fc===c.id?'Ver extrato geral':'Ver extrato'}</button> · <button class="link" data-act="editConta" data-id="${c.id}">Editar</button></div></div>`).join('')}
@@ -75,7 +75,8 @@ function origemTxt(m){if(!m.ref)return'';const src=byId(m.ref.col,m.ref.id);
   if(m.ref.col==='compras')return 'Compra #'+(src?.numero??'');
   if(m.ref.col==='vendas')return 'Venda '+codVenda(src);
   if(m.ref.col==='adiantamentos')return src?.tipo==='devolucao'?'Devolução de adiantamento':'Adiantamento';
-  if(m.ref.col==='titulos')return src?.lado==='receber'?'Conta a receber':'Conta a pagar';return''}
+  if(m.ref.col==='titulos')return src?.lado==='receber'?'Conta a receber':'Conta a pagar';
+  if(m.ref.col==='trocas')return 'Troca de cheque nº '+(src?.numero??'');return''}
 
 /* ---- pesquisa de pagamentos ----
    Todas as palavras digitadas precisam aparecer (sem diferenciar acento e maiúscula).

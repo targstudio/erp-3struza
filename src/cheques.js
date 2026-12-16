@@ -18,10 +18,11 @@ const venceCheque=m=>m.venceEm||m.cheque?.bomPara||m.cheque?.prazoDados||m.data;
 const semDados=m=>!!(m.pendente&&m.cheque?.semDados);
 // aguardando (prazo ainda não chegou), vencido (prazo chegou: confirmar se compensou) ou compensado;
 // sem dados (o cheque ainda não chegou) ou dadosVencidos (passou o prazo para registrar os dados)
-function statusCheque(m,hoje=today()){if(!m.pendente)return'compensado';
+function statusCheque(m,hoje=today()){if(m.devolvido)return'devolvido';if(!m.pendente)return'compensado';
   if(semDados(m))return m.cheque.prazoDados&&m.cheque.prazoDados<=hoje?'dadosVencidos':'semDados';
   return venceCheque(m)<=hoje?'vencido':'aguardando'}
-const chequesPendentes=()=>S.movimentos.filter(m=>m.pendente);
+// cheque que voltou e foi trocado (devolvido) fica fora: o pagamento novo é que vale
+const chequesPendentes=()=>S.movimentos.filter(m=>m.pendente&&!m.devolvido);
 const chequesVencidos=(hoje=today())=>chequesPendentes().filter(m=>!semDados(m)&&venceCheque(m)<=hoje);
 const chequesSemDados=()=>chequesPendentes().filter(semDados);
 const dadosVencidos=(hoje=today())=>chequesSemDados().filter(m=>(m.cheque.prazoDados||m.data)<=hoje);
@@ -60,7 +61,7 @@ function tipoRecebimento(m){
 // recebimentos de cada caixa no período, por forma. Cheques contam no caixa e no dia em que foram recebidos,
 // mesmo os que ainda vão compensar (aPagar mostra quanto disso ainda está fora do saldo)
 function recebidosPorConta(ini,fim){const r=new Map();
-  for(const m of S.movimentos){if(m.tipo!=='entrada')continue;const d=m.dataOrig||m.data;if(d<ini||d>fim)continue;
+  for(const m of S.movimentos){if(m.tipo!=='entrada'||m.devolvido)continue;const d=m.dataOrig||m.data;if(d<ini||d>fim)continue;
     const cid=m.contaOrig||m.contaId;const t=tipoRecebimento(m);
     const c=r.get(cid)||{total:0,tipos:{}};const x=c.tipos[t]||(c.tipos[t]={valor:0,n:0,pendente:0});
     x.valor+=num(m.valor);x.n++;if(m.pendente)x.pendente+=num(m.valor);c.total+=num(m.valor);r.set(cid,c)}

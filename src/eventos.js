@@ -6,6 +6,7 @@ import {formConta} from './forms/conta.js';
 import {formMov} from './forms/movimento.js';
 import {delOp,formOp} from './forms/operacao.js';
 import {delAdiant,formAdiant} from './forms/adiantamento.js';
+import {desfazerTroca,formTroca} from './forms/troca.js';
 import {formParc,verParc} from './forms/parceiro.js';
 import {delTitulo,estornar,formBaixa,formTitulo} from './forms/titulo.js';
 import {extratoCaixa,orcamento,promissorias,recibo,reciboAdiant,romaneio} from './impressos.js';
@@ -47,6 +48,7 @@ document.addEventListener('click',async e=>{
     case 'filtroT':UI.filtroT=b.dataset.v;render();break;
     case 'chqFiltro':UI.chqFiltro=b.dataset.v;render();break;
     case 'chqOk':formCompensar(id);break;case 'chqDados':formDadosCheque(id);break;case 'chqPrazo':formReprogramar(id);break;
+    case 'chqVoltou':formTroca(id);break;case 'trocaDesfazer':await desfazerTroca(id);break;
     case 'chqDesfazer':if(await ask('Desfazer compensação','O cheque volta para a lista de a compensar e o valor sai do saldo do caixa.',[{label:'Desfazer',cls:'danger',v:true}]))await desfazerCompensacao(id);break;
     case 'cadFiltro':UI.cadFiltro=b.dataset.v;render();break;
     case 'estSel':{const k=b.dataset.v,l=UI.estSel||[];UI.estSel=l.includes(k)?l.filter(x=>x!==k):[...l,k];render();break}

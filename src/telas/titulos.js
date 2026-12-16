@@ -16,11 +16,11 @@ function linhaCheque(x,lado){const m=x.chq;const[k,l]=PILL_CHQ[x.st];const sd=se
 function vTitulos(lado){
   const mes=UI.mes;const t=today();
   // cheques a compensar também aparecem aqui (recebidos em Contas a receber, emitidos em Contas a pagar)
-  const chq=S.movimentos.filter(m=>ehCheque(m)&&m.ref?.col!=='titulos'&&(lado==='pagar')===(m.tipo==='saida')).map(m=>{const st=statusCheque(m,t);
+  const chq=S.movimentos.filter(m=>ehCheque(m)&&!m.devolvido&&m.ref?.col!=='titulos'&&(lado==='pagar')===(m.tipo==='saida')).map(m=>{const st=statusCheque(m,t);
     return{id:m.id,chq:m,st,vencimento:m.pendente?(semDados(m)&&!m.cheque.bomPara?m.cheque.prazoDados:venceCheque(m)):m.compensadoEm,
       descricao:m.descricao||'Cheque',parceiroId:m.parceiroId||'',categoria:m.categoria||'',valor:num(m.valor),pago:!m.pendente,pagoEm:m.compensadoEm,valorPago:num(m.valor),contaId:m.contaId}});
   // conta já baixada com cheque que ainda não compensou: continua contando como em aberto
-  const pendT=new Map();S.movimentos.forEach(m=>{if(m.pendente&&m.ref?.col==='titulos'){const a=pendT.get(m.ref.id)||[];a.push(m);pendT.set(m.ref.id,a)}});
+  const pendT=new Map();S.movimentos.forEach(m=>{if(m.pendente&&!m.devolvido&&m.ref?.col==='titulos'){const a=pendT.get(m.ref.id)||[];a.push(m);pendT.set(m.ref.id,a)}});
   const tits=S.titulos.filter(x=>x.lado===lado).map(x=>pendT.has(x.id)?{...x,chqPend:pendT.get(x.id)}:x);
   let list=[...tits,...chq];
   const doMes=list.filter(x=>x.vencimento.slice(0,7)===mes);
