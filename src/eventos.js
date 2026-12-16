@@ -39,7 +39,7 @@ document.addEventListener('click',async e=>{
     case 'per':UI.per=b.dataset.v;render();break;
     case 'csv':baixarCSV();break;case 'extratoImp':extratoCaixa();break;
     case 'csvTit':csvTit(b.dataset.lado);break;case 'csvRel':csvRel(b.dataset.k);break;case 'recibo':recibo(b.dataset.col,id);break;case 'romaneio':romaneio(id);break;
-    case 'npOp':{const ts=S.titulos.filter(t=>t.ref?.col===b.dataset.col&&t.ref.id===id&&!t.pago);promissorias((ts.length?ts:S.titulos.filter(t=>t.ref?.col===b.dataset.col&&t.ref.id===id)).map(t=>t.id));break}
+    case 'npOp':{const da=S.titulos.filter(t=>t.ref?.col===b.dataset.col&&t.ref.id===id&&t.prazoMeio==='promissoria');const ab=da.filter(t=>!t.pago);promissorias((ab.length?ab:da).map(t=>t.id));break}
     case 'npTit':promissorias([id]);break;
     case 'backup':baixarBackup();break;case 'backupJson':baixarBackupJSON();break;
     case 'limparBusca':UI.busca='';render();break;

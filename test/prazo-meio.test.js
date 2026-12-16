@@ -83,3 +83,49 @@ describe('nota promissória',()=>{
     expect(html).toContain('Sumaré/SP');
   });
 });
+
+describe('PIX a prazo e Promissória nas linhas de “Dividir em outra forma”',()=>{
+  beforeEach(()=>montar(base(venda())));
+  const linha=async(i,meio,valor,venc)=>{if(!$(`[data-pg="${i}"]`))$('#addPg').click();
+    const r=()=>$(`[data-pg="${i}"]`);const m=r().querySelector('[data-pk=meio]');m.value=meio;m.dispatchEvent(new Event('change',{bubbles:true}));
+    if(venc){const v=r().querySelector('[data-pk=venc]');v.value=venc;v.dispatchEvent(new Event('input',{bubbles:true}))}
+    const val=r().querySelector('[data-pk=valor]');val.value=valor;val.dispatchEvent(new Event('input',{bubbles:true}))};
+
+  it('PIX agora + PIX a prazo + Promissória: só o PIX entra no caixa, o resto vira conta a receber',async()=>{
+    formOp('vendas','v1');
+    await linha(0,'pix','1000');await linha(1,'pixprazo','1200','2027-01-15');await linha(2,'promissoria','800','2027-02-15');
+    await salvarModal();
+    const movs=S.movimentos.filter(m=>m.ref?.id==='v1');
+    expect(movs).toHaveLength(1);expect(movs[0]).toMatchObject({id:'m1',valor:1000,meio:'pix'});
+    const tits=S.titulos.filter(t=>t.ref?.id==='v1').sort((a,b)=>a.parcela-b.parcela);
+    expect(tits.map(t=>[t.valor,t.vencimento,t.prazoMeio,t.lado,t.pago])).toEqual([[1200,'2027-01-15','pix','receber',false],[800,'2027-02-15','promissoria','receber',false]]);
+    expect(S.vendas[0]).toMatchObject({forma:'misto',prazoMeio:''});
+  });
+
+  it('linha a prazo não mostra caixa, mostra vencimento',async()=>{
+    formOp('vendas','v1');await linha(0,'pixprazo','3000');
+    expect($('[data-pg="0"] [data-pk=contaId]')).toBeNull();
+    expect($('[data-pg="0"] [data-pk=venc]').value).not.toBe('');
+  });
+
+  it('tudo em PIX a prazo: nada no caixa e a venda fica como PIX a prazo',async()=>{
+    formOp('vendas','v1');await linha(0,'pixprazo','','2027-01-20');await salvarModal();
+    expect(S.movimentos.filter(m=>m.ref?.id==='v1')).toHaveLength(0);
+    expect(S.vendas[0]).toMatchObject({forma:'pixprazo',prazoMeio:'pix'});
+    expect(S.titulos.filter(t=>t.ref?.id==='v1')).toHaveLength(1);
+  });
+
+  it('editar de novo mantém a parcela já recebida e não duplica',async()=>{
+    formOp('vendas','v1');await linha(0,'pix','1000');await linha(1,'pixprazo','2000','2027-01-15');await salvarModal();
+    const t=S.titulos.find(t=>t.ref?.id==='v1');t.pago=true;t.pagoEm='2027-01-15';
+    formOp('vendas','v1');await salvarModal();
+    const tits=S.titulos.filter(t=>t.ref?.id==='v1');
+    expect(tits).toHaveLength(1);expect(tits[0]).toMatchObject({id:t.id,pago:true});
+    expect(S.movimentos.filter(m=>m.ref?.id==='v1')).toHaveLength(1);
+  });
+
+  it('não deixa usar linha a prazo como entrada do Crédito (a prazo)',async()=>{
+    formOp('vendas','v1');campo('forma','credito');campo('entrada','500');
+    expect([...$('[data-pg="0"] [data-pk=meio]').options].map(o=>o.value)).not.toContain('pixprazo');
+  });
+});

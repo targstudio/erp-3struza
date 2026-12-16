@@ -16,9 +16,11 @@ const statusT=t=>t.pago?'pago':(t.vencimento<today()?'atrasado':'aberto');
 const STATUS_PILL={pago:['p-ok','Pago'],atrasado:['p-late','Atrasado'],aberto:['p-open','Em aberto']};
 function pillT(t){const s=statusT(t);const[k,l]=STATUS_PILL[s];return `<span class="pill ${k}">${t.lado==='receber'&&s==='pago'?'Recebido':l}</span>`}
 const EMB={saco:'Saco',bigbag:'Big Bag',granel:'Granel'};
-const FORMA={dinheiro:'Dinheiro',pix:'PIX',cheque:'Cheque',cartao:'Cartão de crédito',permuta:'Troca / Permuta',credito:'Crédito (a prazo)',misto:'Vários',adiantamento:'Adiantamento do cliente'};
+const FORMA={dinheiro:'Dinheiro',pix:'PIX',cheque:'Cheque',cartao:'Cartão de crédito',permuta:'Troca / Permuta',credito:'Crédito (a prazo)',pixprazo:'PIX a prazo',promissoria:'Promissória',misto:'Vários',adiantamento:'Adiantamento do cliente'};
 // formas que não aparecem para escolher: são definidas pelo próprio lançamento
-const FORMA_AUTO=new Set(['misto','adiantamento']);
+const FORMA_AUTO=new Set(['misto','adiantamento','pixprazo','promissoria']);
+// linhas de pagamento a prazo dentro de uma venda/compra à vista: não entram no caixa, viram conta a receber/pagar
+const MEIO_PRAZO={pixprazo:'PIX a prazo',promissoria:'Promissória'};const PRAZO_DE={pixprazo:'pix',promissoria:'promissoria'};
 const MEIO={dinheiro:'Dinheiro',pix:'PIX',cheque:'Cheque',cartao:'Cartão de crédito'};const AVISTA=new Set(['dinheiro','pix','cheque','cartao','misto']);
 // como as parcelas a prazo serão pagas
 const PRAZO={pix:'PIX a prazo',promissoria:'Promissória'};
@@ -153,4 +155,4 @@ function genTitulos(base,modo,n,valor,venc){
   return out;
 }
 
-export {PRAZO,brutoItens,fatorDesc,saldoConta,saldoTotal,statusT,STATUS_PILL,pillT,EMB,FORMA,FORMA_AUTO,NOMEOP,creditoCliente,creditosClientes,statusOrc,MEIO,AVISTA,TIPOCONTA,stockKey,estoque,custosMedios,custoItem,porMaterial,tiposParceiro,margemVenda,ultImposto,FRETE,dispMat,faltaEstoque,proximoNumero,seqDia,proximoSeqDia,codVenda,rotOp,linked,removeLinked,renovando,renovar,genTitulos,caixaPrevisto,vendasPorMes};
+export {MEIO_PRAZO,PRAZO_DE,PRAZO,brutoItens,fatorDesc,saldoConta,saldoTotal,statusT,STATUS_PILL,pillT,EMB,FORMA,FORMA_AUTO,NOMEOP,creditoCliente,creditosClientes,statusOrc,MEIO,AVISTA,TIPOCONTA,stockKey,estoque,custosMedios,custoItem,porMaterial,tiposParceiro,margemVenda,ultImposto,FRETE,dispMat,faltaEstoque,proximoNumero,seqDia,proximoSeqDia,codVenda,rotOp,linked,removeLinked,renovando,renovar,genTitulos,caixaPrevisto,vendasPorMes};
