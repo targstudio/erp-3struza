@@ -3,7 +3,7 @@ import {S,byId,cfg,del,parcNome,put} from '../dados.js';
 import {pgBox,pgCollect,pgInit,pgMount,pgTxt} from './pagamento.js';
 import {parcFields} from './parceiro.js';
 import {ask,contaOpts,defaultConta,fv,modal,opt,toast} from '../modal.js';
-import {PRAZO,AVISTA,EMB,FORMA,FORMA_AUTO,FRETE,MEIO,creditoCliente,custosMedios,dispMat,faltaEstoque,genTitulos,linked,margemVenda,proximoNumero,removeLinked,ultImposto,seqDia,proximoSeqDia,codVenda,rotOp} from '../regras.js';
+import {MEIO_PRAZO,PRAZO_DE,PRAZO,AVISTA,EMB,FORMA,FORMA_AUTO,FRETE,MEIO,creditoCliente,custosMedios,dispMat,faltaEstoque,genTitulos,linked,margemVenda,proximoNumero,removeLinked,ultImposto,seqDia,proximoSeqDia,codVenda,rotOp} from '../regras.js';
 import {$,addDays,addMonths,brl,esc,fd,fkg,fnum,nid,num,r2,today} from '../util.js';
 
 /* --- compra / venda / orçamento ---
@@ -19,7 +19,7 @@ function formOp(col,id,pre={}){
   let itens=(o.itens||[]).map(i=>({...i}));
   const hasPaid=id&&linked(id).tit.some(t=>t.pago);
   // pagamento à vista (ou entrada) pode sair/entrar de várias contas
-  const pags=pgInit(o);const forma0=o.forma==='misto'?pags[0].meio:o.forma==='adiantamento'?'pix':o.forma;
+  const pags=pgInit(o);const forma0=o.forma==='misto'||MEIO_PRAZO[o.forma]?(pags.find(p=>MEIO[p.meio])?.meio||'pix'):o.forma==='adiantamento'?'pix':o.forma;
   const form=modal((id?'Editar ':isO?'Novo ':'Nova ')+nome+(id?' '+(isC?'#'+o.numero:isO?'nº '+o.numero:codVenda(o)):orc?' do orçamento nº '+orc.numero:''),`
     ${hasPaid?`<div class="banner">Esta operação tem parcelas já ${isC?'pagas':'recebidas'}. Elas são mantidas ao salvar; se mudar o total ou o número de parcelas, só as parcelas em aberto são recalculadas.</div>`:''}
     <div class="row"><label class="fl">Data<input type="date" name="data" id="oData" value="${o.data}"></label>
@@ -111,9 +111,9 @@ function formOp(col,id,pre={}){
     const adInfo=()=>{if(isC||isO)return;const d=credDisp();$('#adBox').hidden=!(d>0.005||uso()>0)||f.elements.forma.value==='permuta';
       const u=uso();$('#adHint').textContent=`Este cliente tem ${brl(d)} de crédito.${u?` Usando ${brl(u)}, ${u>d+0.005?'passa do crédito disponível.':'sobram '+brl(d-u)+'.'} ${f.elements.forma.value==='credito'?'O resto vai para entrada e parcelas.':'O cliente paga '+brl(Math.max(0,totalVenda()-u))+'.'}`:''}`};
     if(!isC){f.querySelectorAll('[name=freteTipo]').forEach(r=>r.addEventListener('change',totals));['frValor','oImp','oMargem','oDesc','oDescTipo'].forEach(k=>{$('#'+k).addEventListener('input',totals);$('#'+k).addEventListener('change',totals)})}
-    const PG=pgMount(pags,alvo,isC),pgInfo=PG.info;f.__pags=()=>pags;
+    const PG=pgMount(pags,alvo,isC,{prazo:()=>f.elements.forma.value!=='credito'}),pgInfo=PG.info;f.__pags=()=>pags;
     const fp=()=>{const v=f.elements.forma.value;$('#fpConta').hidden=isO||!((AVISTA.has(v)&&alvo()>0.005)||(v==='credito'&&num(fv(f,'entrada'))>0));adInfo();$('#fpCred').hidden=v!=='credito';$('#fpPerm').hidden=v!=='permuta'};
-    f.querySelectorAll('[name=forma]').forEach(r=>r.addEventListener('change',()=>{fp();const v=f.elements.forma.value;if(MEIO[v]&&pags.length===1&&pags[0].meio!==v){pags[0].meio=v;const d=defaultConta(v);if(d&&!id)pags[0].contaId=d;PG.draw()}pgInfo()}));
+    f.querySelectorAll('[name=forma]').forEach(r=>r.addEventListener('change',()=>{fp();const v=f.elements.forma.value;if(MEIO[v]&&pags.length===1&&pags[0].meio!==v){pags[0].meio=v;const d=defaultConta(v);if(d&&!id)pags[0].contaId=d;PG.draw()}else PG.draw();pgInfo()}));
     $('#oParcelas').addEventListener('input',credPrev);$('#oEntrada').addEventListener('input',()=>{credPrev();fp();pgInfo()});$('#oVenc').addEventListener('change',credPrev);
     $('#oParc').addEventListener('change',e=>{$('#novoParc').hidden=e.target.value!=='__novo';fp();pgInfo()});
     if(!isC&&!isO){$('#oUso').addEventListener('input',()=>{fp();pgInfo();credPrev()});
@@ -158,7 +158,7 @@ function formOp(col,id,pre={}){
     const primeiroVenc=forma==='credito'?(fv(f,'primeiroVenc')||today()):'';
     // a prazo pode ter entrada à vista; o resto vira parcelas
     const entrada=forma==='credito'?r2(num(fv(f,'entrada'))):0;
-    const prazoMeio=forma==='credito'?(f.elements.prazoMeio.value||''):'';
+    let prazoMeio=forma==='credito'?(f.elements.prazoMeio.value||''):'';
     if(forma==='credito'&&!prazoMeio&&!(id&&o.forma==='credito'))throw'Escolha como as parcelas serão pagas: PIX a prazo ou Promissória.';
     // crédito do cliente (adiantamento) usado como abatimento
     const usoAdiant=isC||forma==='permuta'?0:r2(num(fv(f,'usoAdiant')));
@@ -170,17 +170,22 @@ function formOp(col,id,pre={}){
     const valorCaixa=AVISTA.has(forma)?r2(total-usoAdiant):entrada;
     const usaConta=(AVISTA.has(forma)&&valorCaixa>0.005)||entrada>0;
     const pagamentos=usaConta?pgCollect(f.__pags(),valorCaixa,forma==='credito'?'à entrada':'ao total'):[];
-    const contaId=pagamentos[0]?.contaId||'';
+    // linhas a prazo (PIX a prazo / Promissória) não entram no caixa: viram contas a receber/pagar
+    const prazoPgs=pagamentos.filter(p=>MEIO_PRAZO[p.meio]),caixaPgs=pagamentos.filter(p=>!MEIO_PRAZO[p.meio]);
+    if(forma==='credito'&&prazoPgs.length)throw'A entrada é o que foi pago à vista. As parcelas a prazo saem de “Parcelas” e “1º vencimento”.';
+    const contaId=caixaPgs[0]?.contaId||'';
     // à vista com formas diferentes fica como "Vários"
     const formaRec=AVISTA.has(forma)?(!pagamentos.length?'adiantamento':new Set(pagamentos.map(p=>p.meio)).size===1?pagamentos[0].meio:'misto'):forma;
     const aPrazo=forma==='credito'?r2(total-entrada-usoAdiant):0;
+    if(forma!=='credito'){const tipos=new Set(prazoPgs.map(p=>PRAZO_DE[p.meio]));prazoMeio=tipos.size===1?[...tipos][0]:''}
     const lado=isC?'pagar':'receber',categoria=isC?'Compra de material':'Venda de material';
     // edição: decide o que fazer com as parcelas já existentes, sem perder baixas
     let plano='novo';const lk=id?linked(id):{tit:[],mov:[]};const pagos=lk.tit.filter(t=>t.pago);
     if(id&&pagos.length){
-      if(o.forma!=='credito'||forma!=='credito')throw`Esta ${isC?'compra':'venda'} tem parcelas já ${isC?'pagas':'recebidas'}. Estorne-as em Contas a ${lado} antes de mudar a forma de pagamento.`;
+      if((o.forma==='credito')!==(forma==='credito'))throw`Esta ${isC?'compra':'venda'} tem parcelas já ${isC?'pagas':'recebidas'}. Estorne-as em Contas a ${lado} antes de mudar a forma de pagamento.`;
       const pagoSoma=r2(pagos.reduce((a,t)=>a+num(t.valor),0));
-      if(r2(num(o.total)-num(o.entrada)-num(o.usoAdiant))===aPrazo&&num(o.parcelas)===parcelas&&o.primeiroVenc===primeiroVenc)plano='manter';
+      if(forma!=='credito')plano='linhas';
+      else if(r2(num(o.total)-num(o.entrada)-num(o.usoAdiant))===aPrazo&&num(o.parcelas)===parcelas&&o.primeiroVenc===primeiroVenc)plano='manter';
       else{if(aPrazo<pagoSoma-0.005)throw`Já foram ${isC?'pagos':'recebidos'} ${brl(pagoSoma)} em parcelas, mais que o novo valor a prazo de ${brl(aPrazo)}. Estorne alguma parcela antes.`;
         if(aPrazo-pagoSoma>0.005&&parcelas<=pagos.length)throw`${pagos.length} parcela(s) já ${isC?'paga(s)':'recebida(s)'}. Use mais de ${pagos.length} parcelas para o valor que falta.`;
         plano='refazerAbertas'}}
@@ -195,7 +200,15 @@ function formOp(col,id,pre={}){
     const desc=`${rotOp(col,rec)} · ${pn}`;
     const novasParcelas=(n,valor,venc,ini,tot,grupo)=>genTitulos({lado,descricao:desc,parceiroId,prazoMeio,categoria,natureza:isC?'variavel':'',ref:{col,id:opId},criadoEm:Date.now()},'parcelada',n,valor,venc).map((x,i)=>({...x,parcela:ini+i,totalParcelas:tot,grupo:grupo||x.grupo}));
     // parcelas
-    if(plano==='manter'){for(const t of lk.tit)if(t.descricao!==desc||t.parceiroId!==parceiroId||(!t.pago&&(t.prazoMeio||'')!==prazoMeio))await put('titulos',{...t,descricao:desc,parceiroId,...(t.pago?{}:{prazoMeio})})}
+    // parcelas que vêm das linhas a prazo de uma venda/compra à vista
+    const deLinhas=()=>{const n=prazoPgs.length,grupo=lk.tit[0]?.grupo||nid();return prazoPgs.map((p,i)=>({lado,descricao:desc,parceiroId,categoria,natureza:isC?'variavel':'',ref:{col,id:opId},criadoEm:Date.now(),
+      id:nid(),modo:'parcelada',grupo,parcela:i+1,totalParcelas:n,vencimento:p.venc,valor:p.valor,pago:false,prazoMeio:PRAZO_DE[p.meio]}))};
+    if(plano==='linhas'){const novas=deLinhas();const livres=pagos.slice();
+      for(const x of novas){const k=livres.findIndex(t=>Math.abs(num(t.valor)-x.valor)<0.005&&t.vencimento===x.vencimento);if(k>=0){x.id=livres[k].id;x.pago=true;x.manter=livres.splice(k,1)[0]}}
+      if(livres.length)throw`Há parcela já ${isC?'paga':'recebida'} (${livres.map(t=>brl(t.valor)+' de '+fd(t.vencimento)).join(', ')}) que não está mais nas linhas a prazo. Estorne-a em Contas a ${lado} antes.`;
+      for(const t of lk.tit.filter(t=>!t.pago))await del('titulos',t.id);
+      for(const x of novas){if(x.manter){const {manter,...r}=x;await put('titulos',{...manter,descricao:desc,parceiroId,parcela:r.parcela,totalParcelas:r.totalParcelas,prazoMeio:r.prazoMeio})}else{delete x.manter;await put('titulos',x)}}}
+    else if(plano==='manter'){for(const t of lk.tit)if(t.descricao!==desc||t.parceiroId!==parceiroId||(!t.pago&&(t.prazoMeio||'')!==prazoMeio))await put('titulos',{...t,descricao:desc,parceiroId,...(t.pago?{}:{prazoMeio})})}
     else if(plano==='refazerAbertas'){
       for(const t of lk.tit.filter(t=>!t.pago))await del('titulos',t.id);
       const ord=pagos.slice().sort((a,b)=>a.vencimento.localeCompare(b.vencimento));
@@ -203,7 +216,8 @@ function formOp(col,id,pre={}){
       const resta=r2(aPrazo-ord.reduce((a,t)=>a+num(t.valor),0));
       if(resta>0.005)for(const x of novasParcelas(parcelas-ord.length,resta,addMonths(primeiroVenc,ord.length),ord.length+1,parcelas,ord[0]?.grupo))await put('titulos',x)}
     else{for(const t of lk.tit)await del('titulos',t.id);
-      if(forma==='credito'&&aPrazo>0)for(const x of novasParcelas(parcelas,aPrazo,primeiroVenc,1,parcelas))await put('titulos',x)}
+      if(forma==='credito'&&aPrazo>0)for(const x of novasParcelas(parcelas,aPrazo,primeiroVenc,1,parcelas))await put('titulos',x);
+      else if(prazoPgs.length)for(const x of deLinhas())await put('titulos',x)}
     // lançamento de caixa da própria operação (à vista ou entrada): atualiza no lugar
     const proprios=S.movimentos.filter(m=>m.ref?.col===col&&m.ref.id===opId&&!m.ref.frete);
     // frete CIF pago por nós: uma saída no caixa ligada à venda
@@ -211,9 +225,9 @@ function formOp(col,id,pre={}){
       if(frete?.tipo==='cif'&&frete.valor>0&&frete.contaId){await put('movimentos',{...(fm[0]||{id:nid(),criadoEm:Date.now()}),tipo:'saida',data,valor:frete.valor,contaId:frete.contaId,descricao:`Frete CIF · ${rotOp(col,rec)} · ${pn}${frete.transportadora?' · '+frete.transportadora:''}`,categoria:'Frete de venda',parceiroId,ref:{col,id:opId,frete:true}});for(const m of fm.slice(1))await del('movimentos',m.id)}
       else for(const m of fm)await del('movimentos',m.id)}
     // um lançamento por conta; reaproveita os existentes na edição
-    const {pares,sobra}=parear(pagamentos,proprios);
-    for(const [i,pg] of pagamentos.entries()){const m0=pares[i];
-      await put('movimentos',comCheque({...(m0||{id:nid(),criadoEm:Date.now()}),tipo:isC?'saida':'entrada',data,valor:pg.valor,contaId:pg.contaId,descricao:desc+` (${forma==='credito'?'entrada · ':''}${pgTxt(pg,isC)})`+(pagamentos.length>1?` ${i+1}/${pagamentos.length}`:''),meio:pg.meio,cheque:pg.cheque||null,categoria,parceiroId,ref:{col,id:opId}},m0))}
+    const {pares,sobra}=parear(caixaPgs,proprios);
+    for(const [i,pg] of caixaPgs.entries()){const m0=pares[i];
+      await put('movimentos',comCheque({...(m0||{id:nid(),criadoEm:Date.now()}),tipo:isC?'saida':'entrada',data,valor:pg.valor,contaId:pg.contaId,descricao:desc+` (${forma==='credito'?'entrada · ':''}${pgTxt(pg,isC)})`+(caixaPgs.length>1?` ${i+1}/${caixaPgs.length}`:''),meio:pg.meio,cheque:pg.cheque||null,categoria,parceiroId,ref:{col,id:opId}},m0))}
     for(const m of sobra)await del('movimentos',m.id);
     // orçamento que virou venda fica marcado como vendido
     if(orc)await put('orcamentos',{...orc,vendaId:opId});
