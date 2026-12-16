@@ -9,7 +9,8 @@ const DEF_CFG={
   cores:['Natural','Branco','Preto','Azul','Verde','Vermelho','Amarelo','Cinza','Laranja','Mista'],
   catPagar:['Compra de material','Aluguel','Energia elétrica','Água','Salários','Frete','Manutenção','Impostos','Combustível','Internet/Telefone','Contador','Outros'],
   catReceber:['Venda de material','Serviço de moagem','Empréstimo','Outros'],
-  pesoSaco:25,pesoBag:1000
+  pesoSaco:25,pesoBag:1000,
+  empresa:{nome:'3STRUZA',documento:'',endereco:'',cidade:'',uf:''}
 };
 const cfg=()=>Object.assign({},DEF_CFG,(S.config.find(c=>c.id==='geral')||{}));
 const byId=(col,id)=>S[col].find(x=>x.id===id);

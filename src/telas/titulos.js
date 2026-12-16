@@ -1,6 +1,6 @@
 import {S,contaNome,parcNome} from '../dados.js';
 import {UI,monthCtl} from '../estado.js';
-import {pillT} from '../regras.js';
+import {PRAZO,pillT} from '../regras.js';
 import {histBtn} from './historico.js';
 import {pgCurto} from '../forms/pagamento.js';
 import {chequeTxt,ehCheque,semDados,statusCheque,venceCheque} from '../cheques.js';
@@ -35,7 +35,7 @@ function vTitulos(lado){
   const pago=doMes.filter(x=>x.pago&&!x.chqPend).reduce((a,x)=>a+num(x.valor),0);
   const fixas=doMes.filter(x=>!x.chq&&x.natureza==='fixa').reduce((a,x)=>a+num(x.valor),0);
   const verbo=lado==='pagar'?'Pagar':'Receber';
-  const modoPill=x=>x.renova?`<span class="pill p-info">Mensal · renova sozinho</span>`:x.modo==='recorrente'?`<span class="pill p-info">Recorrente ${x.parcela}/${x.totalParcelas}</span>`:x.modo==='parcelada'?`<span class="pill p-info">Parcela ${x.parcela}/${x.totalParcelas}</span>`:'';
+  const modoPill=x=>x.renova?`<span class="pill p-info">Mensal · renova sozinho</span>`:x.modo==='recorrente'?`<span class="pill p-info">Recorrente ${x.parcela}/${x.totalParcelas}</span>`:x.modo==='parcelada'?`<span class="pill p-info">Parcela ${x.parcela}/${x.totalParcelas}</span>`+(PRAZO[x.prazoMeio]?` <span class="pill p-grey">${PRAZO[x.prazoMeio]}</span>`:''):'';
   return{sub:lado==='pagar'?'Despesas fixas, variáveis, recorrentes e parceladas':'Recebimentos únicos e parcelados',
     actions:`<button class="btn" data-act="csvTit" data-lado="${lado}">Baixar CSV</button><button class="btn pri" data-act="novoTitulo" data-lado="${lado}">+ Nova conta a ${lado}</button>`,html:`
   <div class="grid kpis">
@@ -50,7 +50,7 @@ function vTitulos(lado){
     <div class="tbl-wrap"><table><thead><tr><th>Vencimento</th><th>Descrição</th><th>${lado==='pagar'?'Fornecedor / favorecido':'Cliente / pagador'}</th><th>Categoria</th><th class="r">Valor</th><th>Situação</th><th></th></tr></thead><tbody>
     ${rows.map(x=>x.chq?linhaCheque(x,lado):`<tr><td class="num">${fd(x.vencimento)}</td><td>${esc(x.descricao)} ${modoPill(x)} ${lado==='pagar'?`<span class="pill p-grey">${x.natureza==='fixa'?'Fixa':'Variável'}</span>`:''}${x.pago?`<div class="muted" style="font-size:12.5px">${lado==='pagar'?'Pago':'Recebido'} em ${fd(x.pagoEm)} · ${(x.pagamentos||[]).length?x.pagamentos.map(p=>`${esc(pgCurto(p,lado==='pagar'))} · ${esc(contaNome(p.contaId))}${x.pagamentos.length>1?' '+brl(p.valor):''}`).join('<br>'):esc(contaNome(x.contaId))}</div>`:''}</td>
       <td>${x.parceiroId?esc(parcNome(x.parceiroId)):'<span class="muted">—</span>'}</td><td class="muted">${esc(x.categoria||'')}</td><td class="r">${brl(x.valor)}</td><td>${x.chqPend?`<span class="pill p-open">Cheque a compensar</span>${x.chqPend.map(m=>`<div class="muted" style="font-size:12px;margin-top:3px">${brl(m.valor)} · ${semDados(m)?'sem dados':'vence '+fd(venceCheque(m))} <button class="link" data-act="chqDados" data-id="${m.id}">editar</button></div>`).join('')}`:pillT(x)}</td>
-      <td class="acts">${x.pago?`<button class="btn sm" data-act="estornar" data-id="${x.id}">Estornar</button>`:`<button class="btn sm pri" data-act="baixar" data-id="${x.id}">${verbo}</button> <button class="btn sm" data-act="editTitulo" data-id="${x.id}">Editar</button>`} <button class="btn sm danger" data-act="delTitulo" data-id="${x.id}">Excluir</button> ${histBtn('titulos',x.id)}</td></tr>`).join('')||`<tr><td colspan="7"><div class="empty"><b>Nada por aqui</b>${UI.filtroT==='atrasado'?'Nenhuma conta atrasada.':'Nenhuma conta com vencimento em '+mLabel(mes)+'.'}</div></td></tr>`}
+      <td class="acts">${x.pago?`<button class="btn sm" data-act="estornar" data-id="${x.id}">Estornar</button>`:`<button class="btn sm pri" data-act="baixar" data-id="${x.id}">${verbo}</button> <button class="btn sm" data-act="editTitulo" data-id="${x.id}">Editar</button>${x.prazoMeio==='promissoria'?` <button class="btn sm" data-act="npTit" data-id="${x.id}" title="Imprimir a nota promissória desta parcela">Promissória</button>`:''}`} <button class="btn sm danger" data-act="delTitulo" data-id="${x.id}">Excluir</button> ${histBtn('titulos',x.id)}</td></tr>`).join('')||`<tr><td colspan="7"><div class="empty"><b>Nada por aqui</b>${UI.filtroT==='atrasado'?'Nenhuma conta atrasada.':'Nenhuma conta com vencimento em '+mLabel(mes)+'.'}</div></td></tr>`}
     </tbody>${rows.length?`<tfoot><tr><td colspan="4">${rows.length} lançamento(s)</td><td class="r">${brl(rows.reduce((a,x)=>a+num(x.valor),0))}</td><td colspan="2"></td></tr></tfoot>`:''}</table></div>
   </div>`};
 }

@@ -1,10 +1,10 @@
-import {S,byId,contaNome,parcNome} from './dados.js';
+import {S,byId,cfg,contaNome,parcNome} from './dados.js';
 import {UI,periodo} from './estado.js';
 import {pgTxt} from './forms/pagamento.js';
 import {ORDEM,TIPOREC,recebidosPorConta} from './cheques.js';
 import {modal} from './modal.js';
-import {EMB,FORMA,FRETE,brutoItens,linked,codVenda,creditoCliente,rotOp,TIPOCONTA} from './regras.js';
-import {brl,esc,fd,fkg,fnum,num,today} from './util.js';
+import {PRAZO,EMB,FORMA,FRETE,brutoItens,linked,codVenda,creditoCliente,rotOp,TIPOCONTA} from './regras.js';
+import {MESES,brl,esc,fd,fkg,fnum,num,porExtenso,today} from './util.js';
 
 /* ---------- Recibo / comprovante para imprimir ---------- */
 const CSS_DOC=`body{font-family:Inter,system-ui,Arial,sans-serif;color:#1d2330;margin:32px;font-size:13px}h1{font-size:20px;margin:0}table{width:100%;border-collapse:collapse;margin:16px 0}
@@ -90,7 +90,7 @@ function romaneio(id){
 function recibo(col,id){
   const o=byId(col,id);if(!o)return;const isC=col==='compras';const p=byId('parceiros',o.parceiroId)||{};const{tit}=linked(id);
   const logo=document.querySelector('.login-logo')?.src||'';
-  const pag=o.forma==='credito'?`${num(o.entrada)?`Entrada de ${brl(o.entrada)} + `:''}${tit.length} parcela(s): `+tit.slice().sort((a,b)=>a.parcela-b.parcela).map(t=>`${t.parcela}ª ${fd(t.vencimento)} ${brl(t.valor)}${t.pago?' (paga)':''}`).join(' · '):o.forma==='permuta'?'Troca / permuta'+(o.permutaDesc?': '+esc(o.permutaDesc):''):FORMA[o.forma];
+  const pag=o.forma==='credito'?`${num(o.entrada)?`Entrada de ${brl(o.entrada)} + `:''}${tit.length} parcela(s)${PRAZO[o.prazoMeio]?' por '+PRAZO[o.prazoMeio]:''}: `+tit.slice().sort((a,b)=>a.parcela-b.parcela).map(t=>`${t.parcela}ª ${fd(t.vencimento)} ${brl(t.valor)}${t.pago?' (paga)':''}`).join(' · '):o.forma==='permuta'?'Troca / permuta'+(o.permutaDesc?': '+esc(o.permutaDesc):''):FORMA[o.forma];
   const uso=num(o.usoAdiant);
   const html=`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${rotOp(col,o)} · 3STRUZA</title><style>
     body{font-family:Inter,system-ui,Arial,sans-serif;color:#1d2330;margin:32px;font-size:13px}h1{font-size:20px;margin:0}table{width:100%;border-collapse:collapse;margin:16px 0}
@@ -161,4 +161,28 @@ function extratoCaixa(){
   verImpresso(titulo,html);
 }
 
-export {romaneio,recibo,orcamento,reciboAdiant,extratoCaixa,tabItens};
+/* ---------- Nota promissória: uma por parcela, cada uma numa página ---------- */
+// venda: o cliente é o emitente (devedor) e a 3STRUZA o credor; compra: o contrário
+const dataLonga=d=>{const [a,m,dd]=d.split('-');return`${+dd} de ${MESES[+m-1].toLowerCase()} de ${a}`};
+function promissorias(ids){
+  const tits=ids.map(i=>byId('titulos',i)).filter(Boolean).sort((a,b)=>a.vencimento.localeCompare(b.vencimento)||a.parcela-b.parcela);if(!tits.length)return;
+  const emp={nome:'3STRUZA',...(cfg().empresa||{})};
+  const pessoa=x=>({nome:x.nome||'—',documento:x.documento||'',endereco:[x.endereco,[x.cidade,x.uf].filter(Boolean).join('/')].filter(Boolean).join(' · ')});
+  const nota=t=>{const op=t.ref?byId(t.ref.col,t.ref.id):null;const p=pessoa(byId('parceiros',t.parceiroId)||{});const e=pessoa(emp);
+    const receber=t.lado==='receber';const dev=receber?p:e,cred=receber?e:p;
+    const praca=[emp.cidade,emp.uf].filter(Boolean).join('/');const emis=op?.data||today();
+    return`<section class="np"><div class="np-top"><div><div class="np-t">Nota Promissória</div><div class="muted">Nº ${t.parcela||1}/${t.totalParcelas||1}${op?' · '+esc(rotOp(t.ref.col,op)):''}</div></div>
+      <div class="np-box"><div><span>Vencimento</span><b>${fd(t.vencimento)}</b></div><div><span>Valor</span><b>${brl(t.valor)}</b></div></div></div>
+      <p class="np-txt">No dia <b>${dataLonga(t.vencimento)}</b>, pagarei por esta única via de <b>NOTA PROMISSÓRIA</b> a <b>${esc(cred.nome)}</b>${cred.documento?`, CPF/CNPJ ${esc(cred.documento)}`:''}, ou à sua ordem, a quantia de <b>${esc(porExtenso(num(t.valor)))}</b> (${brl(t.valor)}), em moeda corrente deste país.</p>
+      <p><b>Pagável em:</b> ${esc(praca)||'_______________________'}</p>
+      <div class="np-grid"><div><b>Emitente (devedor)</b><br>${esc(dev.nome)}<br>CPF/CNPJ: ${esc(dev.documento)||'______________________'}<br>Endereço: ${esc(dev.endereco)||'____________________________________'}</div>
+        <div><b>Local e data de emissão</b><br>${esc(praca)||'_______________'}, ${dataLonga(emis)}</div></div>
+      <div class="ass"><div>${esc(dev.nome)}<br><span class="muted">assinatura do emitente</span></div></div></section>`};
+  const html=`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Nota promissória · 3STRUZA</title><style>${CSS_DOC}
+    .np{border:2px solid #1d2330;border-radius:6px;padding:22px 26px;margin-bottom:28px;font-size:14px}.np+.np{break-before:page}
+    .np-top{display:flex;justify-content:space-between;gap:20px;align-items:flex-start;border-bottom:1px solid #b9c0cc;padding-bottom:12px}.np-t{font-size:22px;font-weight:800;letter-spacing:.04em;text-transform:uppercase}
+    .np-box{display:flex;gap:10px}.np-box div{border:1px solid #1d2330;border-radius:4px;padding:6px 12px;min-width:120px}.np-box span{display:block;font-size:10.5px;text-transform:uppercase;color:#677085}.np-box b{font-size:17px}
+    .np-txt{font-size:15px;line-height:1.7;margin:18px 0}.np-grid{display:flex;gap:30px;margin-top:14px}.np-grid div{flex:1;line-height:1.6}.np .ass{margin-top:46px}.np .ass div{max-width:360px;margin-left:auto}</style></head><body>${tits.map(nota).join('')}</body></html>`;
+  verImpresso(tits.length>1?`Notas promissórias (${tits.length})`:'Nota promissória',html);
+}
+export {promissorias,romaneio,recibo,orcamento,reciboAdiant,extratoCaixa,tabItens};

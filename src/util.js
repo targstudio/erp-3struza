@@ -35,4 +35,17 @@ const ICON={
 const CORHEX={'Natural':'#EDE6D3','Incolor':'#EEF3F6','Branco':'#FFFFFF','Preto':'#1A1A1A','Azul':'#1F5FD1','Verde':'#2E8B57','Vermelho':'#C8322B','Amarelo':'#E7C021','Cinza':'#8C939C','Laranja':'#E57B22','Marrom':'#7A4E2D','Mista':'linear-gradient(135deg,#1F5FD1,#2E8B57 50%,#E7C021)','Transparente':'#E8F1F6'};
 const swatch=c=>`<span class="swatch" style="background:${CORHEX[c]||'#bbb'}"></span>`;
 
-export {$,esc,p2,brl,fkg,fnum,num,r2,today,fd,fdShort,MESES,mLabel,mShort,addMonths,addDays,nid,ICON,CORHEX,swatch};
+// valor em reais por extenso (para nota promissória)
+const UN=['','um','dois','três','quatro','cinco','seis','sete','oito','nove','dez','onze','doze','treze','quatorze','quinze','dezesseis','dezessete','dezoito','dezenove'];
+const DZ=['','','vinte','trinta','quarenta','cinquenta','sessenta','setenta','oitenta','noventa'];
+const CT=['','cento','duzentos','trezentos','quatrocentos','quinhentos','seiscentos','setecentos','oitocentos','novecentos'];
+const ate999=n=>{if(n===100)return'cem';const c=Math.floor(n/100),r=n%100;const p=[];if(c)p.push(CT[c]);if(r)p.push(r<20?UN[r]:DZ[Math.floor(r/10)]+(r%10?' e '+UN[r%10]:''));return p.join(' e ')};
+function porExtenso(v){
+  const cent=Math.round(Math.abs(v)*100),reais=Math.floor(cent/100),c=cent%100;
+  const esc=[['',''],['mil','mil'],['milhão','milhões'],['bilhão','bilhões']];const g=[];let n=reais;while(n>0){g.push(n%1000);n=Math.floor(n/1000)}
+  const partes=[];g.forEach((x,i)=>{if(!x)return;const t=i===1&&x===1?'mil':ate999(x)+(i?' '+esc[i][x===1?0:1]:'');partes.unshift({t,x,i})});
+  let txt='';partes.forEach((p,k)=>{if(k){const ult=k===partes.length-1;txt+=ult&&(p.x<100||p.x%100===0)?' e ':', '}txt+=p.t});
+  const grande=reais>=1e6&&g[0]===0&&g[1]===0;
+  const r=reais?txt+(grande?' de':'')+(reais===1?' real':' reais'):'';const cc=c?ate999(c)+(c===1?' centavo':' centavos'):'';
+  return r&&cc?r+' e '+cc:r||cc||'zero real'}
+export {porExtenso,$,esc,p2,brl,fkg,fnum,num,r2,today,fd,fdShort,MESES,mLabel,mShort,addMonths,addDays,nid,ICON,CORHEX,swatch};
