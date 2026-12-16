@@ -9,7 +9,7 @@ import {brl,esc,fd,fkg} from '../util.js';
 
 /* ---------- Histórico de alterações ---------- */
 const HIST={rows:[],loaded:false,loading:false,more:false,err:''};
-const COLNOME={contas:'Conta de saldo',parceiros:'Cadastro',movimentos:'Caixa',compras:'Compra',vendas:'Venda',titulos:'Conta a pagar/receber',ajustes:'Ajuste de estoque',config:'Configurações',orcamentos:'Orçamento',adiantamentos:'Adiantamento de cliente'};
+const COLNOME={contas:'Conta de saldo',parceiros:'Cadastro',movimentos:'Caixa',compras:'Compra',vendas:'Venda',titulos:'Conta a pagar/receber',ajustes:'Ajuste de estoque',config:'Configurações',orcamentos:'Orçamento',adiantamentos:'Adiantamento de cliente',trocas:'Troca de cheque devolvido'};
 const histBtn=(col,id)=>MODE==='supa'?`<button class="btn sm" data-act="hist" data-col="${col}" data-id="${id}" title="Histórico deste registro" aria-label="Histórico"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></button>`:'';
 async function loadHist(reset){
   if(MODE!=='supa'||HIST.loading)return;HIST.loading=true;if(reset){HIST.rows=[];HIST.more=false}
@@ -62,6 +62,7 @@ function descReg(col,d){
     case 'titulos':return `${d.lado==='pagar'?'Conta a pagar':'Conta a receber'} “${d.descricao}”${d.totalParcelas>1?` ${d.parcela}/${d.totalParcelas}`:''}${d.renova?' (mensal)':''} · ${brl(d.valor)} · venc. ${fd(d.vencimento)}`;
     case 'ajustes':return `${d.sentido==='saida'?'Saída':'Entrada'} de ${fkg(d.kg)} de ${d.tipo} ${d.cor}${d.motivo?' · '+d.motivo:''}`;
     case 'orcamentos':return `Orçamento nº ${d.numero} · ${parcNome(d.parceiroId)} · ${brl(d.total)}`;
+    case 'trocas':return `Troca de cheque devolvido nº ${d.numero} · ${parcNome(d.parceiroId)} · voltou ${brl(d.valorDevolvido)}, novos ${brl(d.valorNovo)}`;
     case 'adiantamentos':return `${d.tipo==='devolucao'?'Devolução de adiantamento':'Adiantamento'} nº ${d.numero} · ${parcNome(d.parceiroId)} · ${brl(d.valor)}`;
     case 'config':return 'Configurações gerais';
   }return '';

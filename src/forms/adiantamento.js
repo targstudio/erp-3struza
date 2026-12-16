@@ -13,6 +13,7 @@ import {$,brl,esc,fd,fnum,nid,num,r2,today} from '../util.js';
    Pode ficar ligado a uma venda (vendaId), por exemplo quando o cliente paga a mais na hora da venda. */
 function formAdiant(id,pre={}){
   if(!S.contas.length){toast('Cadastre uma conta de saldo primeiro');formConta();return}
+  if(id&&byId('adiantamentos',id)?.trocaId){toast('Este crédito vem de uma troca de cheques devolvidos. Para mudar, desfaça a troca em Cheques.');return}
   const a=id?byId('adiantamentos',id):{tipo:pre.tipo||'entrada',data:today(),parceiroId:pre.parceiroId||'',vendaId:pre.vendaId||'',forma:'pix'};
   const dev=a.tipo==='devolucao';
   const clientes=S.parceiros.slice().sort((x,y)=>(y.cliente-x.cliente)||x.nome.localeCompare(y.nome));
@@ -68,6 +69,7 @@ function formAdiant(id,pre={}){
 }
 async function delAdiant(id){
   const a=byId('adiantamentos',id);const dev=a.tipo==='devolucao';
+  if(a.trocaId){toast('Este crédito vem de uma troca de cheques devolvidos. Para mudar, desfaça a troca em Cheques.');return}
   if(!dev&&creditoCliente(a.parceiroId)-num(a.valor)<-0.005){await ask('Adiantamento já usado',`Parte deste adiantamento já foi abatida em vendas de ${esc(parcNome(a.parceiroId))}. Tire o abatimento das vendas antes de excluir.`,[]);return}
   if(!await ask('Excluir '+rotOp('adiantamentos',a).toLowerCase(),`Excluir ${dev?'a devolução':'o adiantamento'} de ${brl(a.valor)} de ${esc(parcNome(a.parceiroId))} (${fd(a.data)})? O lançamento no caixa também será removido.`,[{label:'Excluir',cls:'danger',v:true}]))return;
   await removeLinked(id);await del('adiantamentos',id);toast('Excluído');
