@@ -1,3 +1,4 @@
+import {formEquipe} from './forms/equipe.js';
 import {S,byId,parcNome} from './dados.js';
 import {TITLES,UI,go} from './estado.js';
 import {render} from './render.js';
@@ -39,6 +40,7 @@ function itens(){
   for(const [v,t] of Object.entries(TITLES))out.push({grupo:'Ir para',txt:t,ic:v,fn:()=>go(v)});
   for(const a of ACOES)out.push({grupo:'Ações',...a});
   for(const p of S.parceiros)out.push({grupo:'Clientes e fornecedores',txt:p.nome,sub:[p.cliente&&'Cliente',p.fornecedor&&'Fornecedor',p.documento,p.cidade].filter(Boolean).join(' · '),extra:[p.documento,p.telefone,p.email,p.cidade].join(' '),ic:'cadastros',fn:()=>verParc(p.id)});
+  for(const e of S.equipe)out.push({grupo:'Vendedores e funcionários',txt:e.nome,sub:[e.vendedor&&'Vendedor',e.funcionario&&'Funcionário',e.ativo===false&&'Inativo'].filter(Boolean).join(' · '),extra:[e.documento,e.telefone].join(' '),ic:'cadastros',fn:()=>formEquipe(e.id)});
   for(const col of ['vendas','compras']){const nome=col==='vendas'?'Venda':'Compra';
     for(const o of S[col].slice().sort((a,b)=>(b.numero||0)-(a.numero||0)))
       out.push({grupo:col==='vendas'?'Vendas':'Compras',txt:`${col==='vendas'?'Venda '+codVenda(o):nome+' #'+o.numero} · ${parcNome(o.parceiroId)}`,sub:`${fd(o.data)} · ${brl(o.total)}`,extra:`#${o.numero} ${o.numero} ${col==='vendas'?codVenda(o):''} ${(o.itens||[]).map(i=>i.tipo+' '+i.cor).join(' ')} ${o.obs||''}`,ic:col,fn:()=>formOp(col,o.id)})}

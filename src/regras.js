@@ -1,6 +1,6 @@
-import {S,byId,del,put} from './dados.js';
+import {S,byId,cfg,del,put} from './dados.js';
 import {MODE,QUEUE,SB} from './sync.js';
-import {addDays,addMonths,fnum,nid,num,r2,today} from './util.js';
+import {addDays,addMonths,esc,fnum,nid,num,r2,today} from './util.js';
 
 /* ===================== regras de negócio ===================== */
 function saldoConta(id){
@@ -16,6 +16,32 @@ const statusT=t=>t.pago?'pago':(t.vencimento<today()?'atrasado':'aberto');
 const STATUS_PILL={pago:['p-ok','Pago'],atrasado:['p-late','Atrasado'],aberto:['p-open','Em aberto']};
 function pillT(t){const s=statusT(t);const[k,l]=STATUS_PILL[s];return `<span class="pill ${k}">${t.lado==='receber'&&s==='pago'?'Recebido':l}</span>`}
 const EMB={saco:'Saco',bigbag:'Big Bag',granel:'Granel'};
+// embalagens cadastradas em Configurações (nome + peso padrão). 'saco' e 'bigbag' são as de sempre;
+// uma embalagem removida fica inativa (some das listas, mas os lançamentos antigos mantêm o nome)
+function embalagens(todas=false){const c=cfg();
+  const l=Array.isArray(c.embalagens)&&c.embalagens.length?c.embalagens:[{id:'saco',nome:'Saco',peso:num(c.pesoSaco)||25},{id:'bigbag',nome:'Big Bag',peso:num(c.pesoBag)||1000}];
+  return todas?l:l.filter(e=>e.ativo!==false)}
+const embNome=k=>k==='granel'?'Granel':(embalagens(true).find(e=>e.id===k)?.nome||EMB[k]||k||'—');
+const embPeso=k=>k==='granel'?0:num(embalagens(true).find(e=>e.id===k)?.peso);
+// opções do select de embalagem (inclui a atual, mesmo se inativa, e sempre o granel)
+const embOpts=sel=>{const l=embalagens();const at=sel&&sel!=='granel'&&!l.some(e=>e.id===sel)?embalagens(true).filter(e=>e.id===sel):[];
+  return [...l,...at].map(e=>`<option value="${e.id}" ${e.id===sel?'selected':''}>${esc(e.nome)}${num(e.peso)?' · '+fnum(e.peso)+' kg':''}</option>`).join('')+`<option value="granel" ${sel==='granel'?'selected':''}>Granel</option>`};
+const embPadrao=()=>{const l=embalagens();return l.find(e=>e.id==='bigbag')||l[l.length-1]||{id:'granel',peso:0}};
+// comissão do vendedor: só sobre o PP grão (granulado), em centavos por kg
+const ehGrao=tipo=>/gr[aã]o|granul/i.test(tipo||'');
+const kgGrao=itens=>r2((itens||[]).filter(i=>ehGrao(i.tipo)).reduce((a,i)=>a+num(i.kg),0));
+const valorComissao=(kg,centavos)=>r2(num(kg)*num(centavos)/100);
+// conta a pagar da comissão de uma venda (fica fora das parcelas da venda)
+const comissaoTit=vendaId=>S.titulos.find(t=>t.ref?.comissao&&t.ref.id===vendaId);
+// situação da comissão: paga, lançada (em contas a pagar) ou a lançar
+function statusComissao(v){const c=v.comissao;if(!c||!num(c.valor))return null;const t=comissaoTit(v.id);
+  return{...c,tit:t,paga:!!t?.pago,pagaEm:t?.pagoEm||'',st:t?.pago?'paga':t?'lancada':'alancar'}}
+// comissões das vendas do mês, por vendedor
+function comissoesMes(mes){const m=new Map();
+  S.vendas.filter(v=>(v.data||'').slice(0,7)===mes).forEach(v=>{const s=statusComissao(v);if(!s||!s.equipeId)return;
+    const e=m.get(s.equipeId)||{equipeId:s.equipeId,vendas:0,kg:0,valor:0,pago:0,aberto:0};e.vendas++;e.kg+=num(s.kg);e.valor+=num(s.valor);
+    if(s.paga)e.pago+=num(s.tit.valorPago||s.valor);else e.aberto+=num(s.valor);m.set(s.equipeId,e)});
+  return[...m.values()].map(e=>({...e,kg:r2(e.kg),valor:r2(e.valor),pago:r2(e.pago),aberto:r2(e.aberto)}))}
 const FORMA={dinheiro:'Dinheiro',pix:'PIX',cheque:'Cheque',cartao:'Cartão de crédito',permuta:'Troca / Permuta',credito:'Crédito (a prazo)',pixprazo:'PIX a prazo',promissoria:'Promissória',misto:'Vários',adiantamento:'Adiantamento do cliente',troca:'Troca de cheque devolvido'};
 // formas que não aparecem para escolher: são definidas pelo próprio lançamento
 const FORMA_AUTO=new Set(['misto','adiantamento','pixprazo','promissoria','troca']);
@@ -116,20 +142,23 @@ function creditosClientes(){const ids=new Set([...S.adiantamentos.map(a=>a.parce
 // orçamento: aberto, vencido (passou da validade) ou vendido (virou venda que ainda existe)
 function statusOrc(o,hoje=today()){if(o.vendaId&&S.vendas.some(v=>v.id===o.vendaId))return'vendido';return o.validade&&o.validade<hoje?'vencido':'aberto'}
 function linked(refId){
-  const tit=S.titulos.filter(t=>t.ref?.id===refId);
+  const tit=S.titulos.filter(t=>t.ref?.id===refId&&!t.ref.comissao); // a comissão do vendedor não é parcela da venda
   const tids=new Set(tit.map(t=>t.id));
   const mov=S.movimentos.filter(m=>m.ref?.id===refId||tids.has(m.ref?.id));
   return{tit,mov};
 }
 async function removeLinked(refId){const{tit,mov}=linked(refId);for(const m of mov)await del('movimentos',m.id);for(const t of tit)await del('titulos',t.id)}
+// remove a comissão de uma venda (e o pagamento dela no caixa)
+async function removeComissao(vendaId){const t=comissaoTit(vendaId);if(!t)return;for(const m of S.movimentos.filter(m=>m.ref?.col==='titulos'&&m.ref.id===t.id))await del('movimentos',m.id);await del('titulos',t.id)}
 // contas recorrentes que renovam sozinhas: mantém 12 meses lançados à frente (id fixo evita duplicar entre usuários)
 let renovando=false;
 async function renovar(){if(renovando)return;renovando=true;
   try{const grupos=new Map();S.titulos.forEach(t=>{if(t.renova){const g=grupos.get(t.grupo)||[];g.push(t);grupos.set(t.grupo,g)}});
     const lim=addMonths(today(),11);
     for(const[g,ts]of grupos){const prim=ts.reduce((a,t)=>t.parcela<a.parcela?t:a);let ult=ts.reduce((a,t)=>t.parcela>a.parcela?t:a);
-      while(ult.vencimento<lim){const k=ult.parcela+1;const{pago,pagoEm,valorPago,movimentoId,contaId,pagamentos,restoId,valorOriginal,restoDe,...b}=ult;
-        const nv={...b,id:g+'-'+k,parcela:k,vencimento:addMonths(prim.vencimento,k-prim.parcela),valor:num(ult.valorOriginal)||num(ult.valor),pago:false,criadoEm:Date.now()};
+      const ate=prim.freq==='semanal'?addDays(today(),56):lim; // semanal: 8 semanas à frente
+      while(ult.vencimento<ate){const k=ult.parcela+1;const{pago,pagoEm,valorPago,movimentoId,contaId,pagamentos,restoId,valorOriginal,restoDe,...b}=ult;
+        const nv={...b,id:g+'-'+k,parcela:k,vencimento:prim.freq==='semanal'?addDays(prim.vencimento,7*(k-prim.parcela)):addMonths(prim.vencimento,k-prim.parcela),valor:num(ult.valorOriginal)||num(ult.valor),pago:false,criadoEm:Date.now()};
         if(!byId('titulos',nv.id))await put('titulos',nv);ult=nv}}}
   finally{renovando=false}}
 // caixa previsto: saldo de hoje + contas a receber − contas a pagar em aberto, dia a dia.
@@ -152,9 +181,9 @@ function vendasPorMes(meses,ate=today().slice(0,7)){const out=[];
 function genTitulos(base,modo,n,valor,venc){
   const grupo=nid();const out=[];
   if(modo==='unica'){out.push({...base,id:nid(),modo,grupo,parcela:1,totalParcelas:1,vencimento:venc,valor:r2(valor),pago:false})}
-  else if(modo==='recorrente'){for(let i=0;i<n;i++)out.push({...base,id:nid(),modo,grupo,parcela:i+1,totalParcelas:n,vencimento:addMonths(venc,i),valor:r2(valor),pago:false})}
+  else if(modo==='recorrente'){const sem=base.freq==='semanal';for(let i=0;i<n;i++)out.push({...base,id:nid(),modo,grupo,parcela:i+1,totalParcelas:n,vencimento:sem?addDays(venc,7*i):addMonths(venc,i),valor:r2(valor),pago:false})}
   else{const parc=Math.floor(valor/n*100)/100;let acc=0;for(let i=0;i<n;i++){const v=i===n-1?r2(valor-acc):parc;acc=r2(acc+parc);out.push({...base,id:nid(),modo,grupo,parcela:i+1,totalParcelas:n,vencimento:addMonths(venc,i),valor:v,pago:false})}}
   return out;
 }
 
-export {MEIO_PRAZO,PRAZO_DE,PRAZO,brutoItens,fatorDesc,saldoConta,saldoTotal,statusT,STATUS_PILL,pillT,EMB,FORMA,FORMA_AUTO,NOMEOP,creditoCliente,creditosClientes,statusOrc,MEIO,AVISTA,TIPOCONTA,stockKey,estoque,custosMedios,custoItem,porMaterial,tiposParceiro,margemVenda,ultImposto,FRETE,dispMat,faltaEstoque,proximoNumero,seqDia,proximoSeqDia,codVenda,rotOp,linked,removeLinked,renovando,renovar,genTitulos,caixaPrevisto,vendasPorMes};
+export {embalagens,embNome,embPeso,embOpts,embPadrao,ehGrao,kgGrao,valorComissao,comissaoTit,statusComissao,comissoesMes,removeComissao,MEIO_PRAZO,PRAZO_DE,PRAZO,brutoItens,fatorDesc,saldoConta,saldoTotal,statusT,STATUS_PILL,pillT,EMB,FORMA,FORMA_AUTO,NOMEOP,creditoCliente,creditosClientes,statusOrc,MEIO,AVISTA,TIPOCONTA,stockKey,estoque,custosMedios,custoItem,porMaterial,tiposParceiro,margemVenda,ultImposto,FRETE,dispMat,faltaEstoque,proximoNumero,seqDia,proximoSeqDia,codVenda,rotOp,linked,removeLinked,renovando,renovar,genTitulos,caixaPrevisto,vendasPorMes};

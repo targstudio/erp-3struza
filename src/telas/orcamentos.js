@@ -1,6 +1,6 @@
 import {S,byId,parcNome} from '../dados.js';
 import {UI} from '../estado.js';
-import {EMB,codVenda,statusOrc} from '../regras.js';
+import {embNome,codVenda,statusOrc} from '../regras.js';
 import {histBtn} from './historico.js';
 import {brl,esc,fd,fkg,fnum,num,swatch,today} from '../util.js';
 
@@ -25,7 +25,7 @@ function vOrcamentos(){
     <div class="card-h"><div class="toolbar"><div class="seg">${seg.map(([k,l])=>`<button data-act="orcFiltro" data-v="${k}" class="${fil===k?'on':''}">${l}</button>`).join('')}</div></div><div class="sp"><input class="search" id="busca" placeholder="Buscar cliente, número ou material…" value="${esc(UI.busca)}"></div></div>
     <div class="tbl-wrap"><table><thead><tr><th>Nº</th><th>Data</th><th>Cliente</th><th>Material</th><th class="r">Peso</th><th class="r">Total</th><th>Validade</th><th>Situação</th><th></th></tr></thead><tbody>
     ${rows.map(x=>{const st=statusOrc(x,hoje);const[k,l]=ST_ORC[st];const v=st==='vendido'?byId('vendas',x.vendaId):null;return `<tr><td class="num muted">${x.numero}</td><td class="num">${fd(x.data)}</td><td>${esc(parcNome(x.parceiroId))}</td>
-      <td>${(x.itens||[]).map(i=>`<div style="white-space:nowrap">${swatch(i.cor)}${esc(i.tipo)} ${esc(i.cor)} <span class="muted">· ${i.embalagem==='granel'?'granel':fnum(i.qtd,0)+' '+EMB[i.embalagem].toLowerCase()+(num(i.qtd)>1?'s':'')+' de '+fnum(i.pesoUn,0)+' kg'}</span></div>`).join('')}</td>
+      <td>${(x.itens||[]).map(i=>`<div style="white-space:nowrap">${swatch(i.cor)}${esc(i.tipo)} ${esc(i.cor)} <span class="muted">· ${i.embalagem==='granel'?'granel':fnum(i.qtd,0)+' '+esc(embNome(i.embalagem)).toLowerCase()+(num(i.qtd)>1?'s':'')+' de '+fnum(i.pesoUn,0)+' kg'}</span></div>`).join('')}</td>
       <td class="r">${fkg(x.totalKg)}</td><td class="r"><b>${brl(x.total)}</b></td><td class="num">${x.validade?fd(x.validade):'—'}</td>
       <td><span class="pill ${k}">${l}</span>${v?`<div class="muted" style="font-size:12.5px">Venda ${codVenda(v)}</div>`:''}</td>
       <td class="acts"><button class="btn sm" data-act="orcImp" data-id="${x.id}" title="Orçamento com preços para imprimir ou mandar em PDF">Imprimir</button>${st==='vendido'?'':` <button class="btn sm pri" data-act="orcVenda" data-id="${x.id}" title="O cliente pagou: lança a venda com estes itens">Virar venda</button>`} <button class="btn sm" data-act="editOp" data-col="orcamentos" data-id="${x.id}">Editar</button> <button class="btn sm danger" data-act="delOp" data-col="orcamentos" data-id="${x.id}">Excluir</button> ${histBtn('orcamentos',x.id)}</td></tr>`}).join('')||`<tr><td colspan="9"><div class="empty"><b>Nenhum orçamento ${fil==='vendidos'?'que virou venda':fil==='abertos'?'em aberto':''}</b>Use “+ Novo orçamento” para montar uma proposta com preços.</div></td></tr>`}

@@ -1,6 +1,6 @@
 import {S,parcNome} from '../dados.js';
 import {UI} from '../estado.js';
-import {EMB,estoque,codVenda} from '../regras.js';
+import {embNome,estoque,codVenda} from '../regras.js';
 import {brl,esc,fd,fkg,fnum,swatch} from '../util.js';
 
 /* ---------- Estoque ---------- */
@@ -44,11 +44,11 @@ function vEstoque(){
     ${zerados?`<label style="display:flex;gap:6px;align-items:center;font-size:13.5px;white-space:nowrap"><input type="checkbox" data-act="estZero" ${UI.estZero?'checked':''}> Mostrar zerados (${zerados})</label>`:''}</div></div>
     ${filtro}
     <div class="tbl-wrap"><table><thead><tr><th>Material</th><th>Cor</th><th>Embalagem</th><th class="r">Peso da embalagem</th><th class="r">Qtd. embalagens</th><th class="r">Peso total</th><th class="r">Custo médio/kg</th><th class="r">Valor em estoque</th></tr></thead><tbody>
-    ${rows.map(e=>`<tr><td>${esc(e.tipo)}</td><td>${swatch(e.cor)}${esc(e.cor)}</td><td>${EMB[e.embalagem]}</td><td class="r">${e.embalagem==='granel'?'—':fkg(e.pesoUn)}</td><td class="r">${e.embalagem==='granel'?'—':fnum(e.un,0)}</td><td class="r ${e.kg<0?'neg':''}"><b>${fkg(e.kg)}</b></td><td class="r">${e.custoKg?brl(e.custoKg):'—'}</td><td class="r">${brl(e.valor)}</td></tr>`).join('')||'<tr><td colspan="8"><div class="empty">Nenhum item para o filtro.</div></td></tr>'}
+    ${rows.map(e=>`<tr><td>${esc(e.tipo)}</td><td>${swatch(e.cor)}${esc(e.cor)}</td><td>${esc(embNome(e.embalagem))}</td><td class="r">${e.embalagem==='granel'?'—':fkg(e.pesoUn)}</td><td class="r">${e.embalagem==='granel'?'—':fnum(e.un,0)}</td><td class="r ${e.kg<0?'neg':''}"><b>${fkg(e.kg)}</b></td><td class="r">${e.custoKg?brl(e.custoKg):'—'}</td><td class="r">${brl(e.valor)}</td></tr>`).join('')||'<tr><td colspan="8"><div class="empty">Nenhum item para o filtro.</div></td></tr>'}
     </tbody>${rows.length?`<tfoot><tr><td colspan="5">${filtrado?'Total da seleção':'Total'}</td><td class="r">${fkg(totKg)}</td><td class="r">${selCusto?brl(selCusto):''}</td><td class="r">${brl(totVal)}</td></tr></tfoot>`:''}</table></div></div>
   <div class="card"><div class="card-h"><h2>Movimentação de estoque</h2><span class="sp muted" style="font-size:13px">${filtrado?`${kxF.length} lançamento(s) de ${esc(nomeSel)}`:'últimos 40 lançamentos · escolha os materiais para ver tudo'}</span></div>
     <div class="tbl-wrap"><table><thead><tr><th>Data</th><th>Origem</th><th>Material</th><th>Embalagem</th><th class="r">Peso</th><th></th></tr></thead><tbody>
-    ${kxShow.map(k=>`<tr><td class="num">${fd(k.data)}</td><td>${esc(k.o)} <span class="muted">${esc(k.p)}</span></td><td>${swatch(k.it.cor)}${esc(k.it.tipo)} ${esc(k.it.cor)}</td><td class="muted">${k.it.embalagem==='granel'?'Granel':fnum(k.it.qtd,0)+' × '+EMB[k.it.embalagem]+' '+fnum(k.it.pesoUn,0)+' kg'}</td><td class="r ${k.s>0?'pos':'neg'}">${k.s>0?'+ ':'− '}${fkg(k.it.kg)}</td><td class="acts">${k.aj?`<button class="btn sm danger" data-act="delAjuste" data-id="${k.aj}">Excluir</button>`:''}</td></tr>`).join('')||'<tr><td colspan="6"><div class="empty">Sem movimentação.</div></td></tr>'}
+    ${kxShow.map(k=>`<tr><td class="num">${fd(k.data)}</td><td>${esc(k.o)} <span class="muted">${esc(k.p)}</span></td><td>${swatch(k.it.cor)}${esc(k.it.tipo)} ${esc(k.it.cor)}</td><td class="muted">${k.it.embalagem==='granel'?'Granel':fnum(k.it.qtd,0)+' × '+esc(embNome(k.it.embalagem))+' '+fnum(k.it.pesoUn,0)+' kg'}</td><td class="r ${k.s>0?'pos':'neg'}">${k.s>0?'+ ':'− '}${fkg(k.it.kg)}</td><td class="acts">${k.aj?`<button class="btn sm danger" data-act="delAjuste" data-id="${k.aj}">Excluir</button>`:''}</td></tr>`).join('')||'<tr><td colspan="6"><div class="empty">Sem movimentação.</div></td></tr>'}
     </tbody></table></div></div>`};
 }
 
