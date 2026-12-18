@@ -4,7 +4,8 @@ import {UI,go} from './estado.js';
 import {formAjuste} from './forms/ajuste.js';
 import {formConta} from './forms/conta.js';
 import {formMov} from './forms/movimento.js';
-import {delOp,formOp} from './forms/operacao.js';
+import {delOp,formOp,pagarComissao} from './forms/operacao.js';
+import {delEquipe,formEquipe,lancarSalario,pagarEquipe} from './forms/equipe.js';
 import {delAdiant,formAdiant} from './forms/adiantamento.js';
 import {desfazerTroca,formTroca} from './forms/troca.js';
 import {formParc,verParc} from './forms/parceiro.js';
@@ -18,12 +19,14 @@ import {saveCfg} from './telas/configuracoes.js';
 import {HIST,descReg,loadHist,verHist} from './telas/historico.js';
 import {csvRel,csvTit} from './telas/relatorios.js';
 import {SEP,chaveMat} from './telas/estoque.js';
-import {NOMEOP,rotOp} from './regras.js';
-import {addMonths,brl,esc,num} from './util.js';
+import {NOMEOP,embNome,embalagens,rotOp} from './regras.js';
+// salva a lista de embalagens e mantém pesoSaco/pesoBag (usados por versões antigas) iguais
+const cfgEmbPatch=l=>{const p={embalagens:l};const s=l.find(e=>e.id==='saco'),b=l.find(e=>e.id==='bigbag');if(s)p.pesoSaco=num(s.peso)||25;if(b)p.pesoBag=num(b.peso)||1000;return p};
+import {addMonths,brl,esc,nid,num} from './util.js';
 
 /* ===================== eventos ===================== */
 document.addEventListener('click',async e=>{
-  const g=e.target.closest('[data-go]');if(g){e.preventDefault();if(modalClose)modalClose();go(g.dataset.go);return}
+  const g=e.target.closest('[data-go]');if(g){e.preventDefault();if(modalClose)modalClose();if(g.dataset.go==='cadastros'&&g.dataset.v)UI.cadFiltro=g.dataset.v;go(g.dataset.go);return}
   const b=e.target.closest('[data-act]');if(!b||b.tagName==='SELECT')return;
   const a=b.dataset.act,id=b.dataset.id;
   try{switch(a){
@@ -69,6 +72,9 @@ document.addEventListener('click',async e=>{
     case 'delParc':{const p=byId('parceiros',id);const usado=['compras','vendas','titulos','movimentos','orcamentos','adiantamentos'].some(c=>S[c].some(x=>x.parceiroId===id));
       if(usado){await ask('Cadastro em uso',`<b>${esc(p.nome)}</b> tem compras, vendas, orçamentos, adiantamentos, contas ou lançamentos de caixa vinculados e não pode ser excluído.`,[]);break}
       if(await ask('Excluir cadastro',`Excluir <b>${esc(p.nome)}</b>?`,[{label:'Excluir',cls:'danger',v:true}])){await del('parceiros',id);toast('Cadastro excluído')}break}
+    case 'novoEquipe':formEquipe(null,b.dataset.v);break;case 'editEquipe':formEquipe(id);break;case 'delEquipe':await delEquipe(id);break;
+    case 'eqSalario':lancarSalario(id);break;case 'eqPagar':pagarEquipe(id);break;
+    case 'comPagar':await pagarComissao(id);break;
     case 'ajuste':formAjuste();break;
     case 'hist':verHist(b.dataset.col,id);break;
     case 'histMais':loadHist(false);break;
@@ -89,6 +95,9 @@ document.addEventListener('click',async e=>{
           for(const x of S.ajustes.filter(x=>x[campo]===old)){await put('ajustes',{...x,[campo]:v});n++}
           if(UI.estSel)UI.estSel=UI.estSel.map(x=>{const [t,c]=x.split(SEP);return campo==='tipo'?chaveMat(t===old?v:t,c):chaveMat(t,c===old?v:c)})}
         toast(`Renomeado${n?` · ${n} lançamento(s) atualizado(s)`:''}`)}});break}
+    case 'cfgEmbDel':{const l=embalagens(true).map(e=>e.id===id?{...e,ativo:false}:e);if(!l.some(e=>e.ativo!==false))break;
+      if(!await ask('Remover embalagem',`Tirar “${esc(embNome(id))}” da lista? Os lançamentos antigos continuam com ela.`,[{label:'Remover',cls:'danger',v:true}]))break;
+      await saveCfg(cfgEmbPatch(l));toast('Embalagem removida');break}
     case 'cfgDel':{const k=b.dataset.k;const l=cfg()[k].slice();l.splice(+b.dataset.i,1);await saveCfg({[k]:l});break}
     case 'limparEx':{if(!await ask('Remover dados de exemplo','Todos os registros marcados como exemplo serão apagados. Os dados que você lançou continuam.',[{label:'Remover exemplos',cls:'danger',v:true}]))break;
       const usados=new Set();['movimentos','compras','vendas','titulos'].forEach(c=>S[c].filter(x=>!x.exemplo).forEach(x=>[x.contaId,x.contaDestinoId,x.parceiroId].forEach(v=>v&&usados.add(v))));
@@ -107,6 +116,9 @@ let bt=null;document.addEventListener('input',e=>{if(e.target.id==='busca'){UI.b
 document.addEventListener('submit',async e=>{const f=e.target.closest('[data-form]');if(!f)return;e.preventDefault();
   try{if(f.dataset.form==='cfgAdd'){const k=f.dataset.k;const v=f.elements.v.value.trim();if(!v)return;const l=cfg()[k];if(l.includes(v)){toast('Já existe');return}await saveCfg({[k]:[...l,v]});toast('Adicionado')}
   if(f.dataset.form==='cfgEmpresa'){const v=k=>f.elements[k].value.trim();await saveCfg({empresa:{nome:v('nome')||'3STRUZA',documento:v('documento'),endereco:v('endereco'),cidade:v('cidade'),uf:v('uf').toUpperCase()}});toast('Dados da empresa salvos')}
-  if(f.dataset.form==='cfgPesos'){await saveCfg({pesoSaco:num(f.elements.pesoSaco.value)||25,pesoBag:num(f.elements.pesoBag.value)||1000});toast('Pesos salvos')}}catch(ex){toast('Erro: '+(ex?.message||ex))}});
+  if(f.dataset.form==='cfgEmb'){const l=embalagens(true).map(e=>{const n=f.elements['emb_nome_'+e.id];if(!n)return e;return{...e,nome:n.value.trim()||e.nome,peso:num(f.elements['emb_peso_'+e.id].value)}});
+    const nn=f.elements.nova_nome.value.trim();if(nn){if(l.some(e=>e.ativo!==false&&e.nome.toLowerCase()===nn.toLowerCase())){toast('Essa embalagem já existe');return}
+      const np=num(f.elements.nova_peso.value);if(np<=0){toast('Informe o peso padrão da nova embalagem');return}l.push({id:'e'+nid(),nome:nn,peso:np})}
+    await saveCfg(cfgEmbPatch(l));toast(nn?'Embalagem adicionada':'Embalagens salvas')}}catch(ex){toast('Erro: '+(ex?.message||ex))}});
 
 export {bt};

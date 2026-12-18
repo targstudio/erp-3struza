@@ -1,5 +1,5 @@
 import {COLS,S,cfg,put} from '../dados.js';
-import {TIPOCONTA,saldoConta} from '../regras.js';
+import {TIPOCONTA,embalagens,saldoConta} from '../regras.js';
 import {brl,esc,fnum,swatch} from '../util.js';
 
 /* ---------- Configurações ---------- */
@@ -19,10 +19,11 @@ function vConfig(){
     </tbody></table></div></div>
   <div class="grid two">${listEd('tipos','Tipos de material')}${listEd('cores','Cores')}</div>
   <div class="grid two">${listEd('catPagar','Categorias de contas a pagar')}${listEd('catReceber','Categorias de contas a receber')}</div>
-  <div class="card"><div class="card-h"><h2>Pesos padrão das embalagens</h2></div><form class="card-b" data-form="cfgPesos" style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end">
-    <label class="fl">Saco (kg)<input name="pesoSaco" id="cfgSaco" inputmode="decimal" value="${fnum(c.pesoSaco)}"></label>
-    <label class="fl">Big Bag (kg)<input name="pesoBag" id="cfgBag" inputmode="decimal" value="${fnum(c.pesoBag)}"></label>
-    <button class="btn">Salvar pesos</button></form></div>
+  <div class="card"><div class="card-h"><h2>Embalagens e pesos padrão</h2></div><form class="card-b" data-form="cfgEmb" style="display:flex;flex-direction:column;gap:10px">
+    <span class="hint">Cada embalagem aparece na compra, na venda e no ajuste de estoque, já com o peso padrão (dá para mudar no lançamento). Granel sempre existe e não tem peso.</span>
+    ${embalagens().map((e,i)=>`<div class="row" style="align-items:flex-end"><label class="fl">Embalagem<input name="emb_nome_${esc(e.id)}" id="cfgEmbN${i}" value="${esc(e.nome)}"></label><label class="fl">Peso padrão (kg)<input name="emb_peso_${esc(e.id)}" id="cfgEmbP${i}" inputmode="decimal" value="${fnum(e.peso)}"></label><div class="fl" style="flex:0 0 auto"><button type="button" class="btn sm danger" data-act="cfgEmbDel" data-id="${esc(e.id)}" ${embalagens().length<2?'disabled':''}>Remover</button></div></div>`).join('')}
+    <div class="row" style="align-items:flex-end;border-top:1px solid var(--line);padding-top:10px"><label class="fl">Nova embalagem<input name="nova_nome" id="cfgEmbNova" placeholder="Ex.: Saco 20 kg, Big Bag 1.200 kg"></label><label class="fl">Peso padrão (kg)<input name="nova_peso" id="cfgEmbNovaP" inputmode="decimal" placeholder="0"></label></div>
+    <div><button class="btn">Salvar embalagens</button></div></form></div>
   <div class="card"><div class="card-h"><h2>Dados da empresa</h2></div><form class="card-b" data-form="cfgEmpresa" style="display:flex;flex-direction:column;gap:12px">
     <span class="hint">Saem na nota promissória (como credor numa venda e como devedor numa compra).</span>
     <div class="row"><label class="fl">Razão social<input name="nome" id="cfgEmpNome" value="${esc(e.nome||'')}"></label><label class="fl">CNPJ<input name="documento" id="cfgEmpDoc" value="${esc(e.documento||'')}"></label></div>

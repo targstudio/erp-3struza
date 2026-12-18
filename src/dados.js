@@ -2,12 +2,12 @@ import {render} from './render.js';
 import {DB,MODE,enqueue} from './sync.js';
 
 /* ===================== dados ===================== */
-const COLS=['contas','parceiros','movimentos','compras','vendas','titulos','ajustes','config','orcamentos','adiantamentos','trocas'];
+const COLS=['contas','parceiros','movimentos','compras','vendas','titulos','ajustes','config','orcamentos','adiantamentos','trocas','equipe'];
 const S={};COLS.forEach(c=>S[c]=[]);
 const DEF_CFG={
   tipos:['PP Moído','PP Granulado','PP Aglutinado','PP Aparas/Fardo'],
   cores:['Natural','Branco','Preto','Azul','Verde','Vermelho','Amarelo','Cinza','Laranja','Mista'],
-  catPagar:['Compra de material','Aluguel','Energia elétrica','Água','Salários','Frete','Manutenção','Impostos','Combustível','Internet/Telefone','Contador','Outros'],
+  catPagar:['Compra de material','Aluguel','Energia elétrica','Água','Salários','Comissões','Frete','Manutenção','Impostos','Combustível','Internet/Telefone','Contador','Outros'],
   catReceber:['Venda de material','Serviço de moagem','Empréstimo','Outros'],
   pesoSaco:25,pesoBag:1000,
   empresa:{nome:'3STRUZA',documento:'',endereco:'',cidade:'',uf:''}
@@ -16,6 +16,10 @@ const cfg=()=>Object.assign({},DEF_CFG,(S.config.find(c=>c.id==='geral')||{}));
 const byId=(col,id)=>S[col].find(x=>x.id===id);
 const contaNome=id=>byId('contas',id)?.nome||'—';
 const parcNome=id=>byId('parceiros',id)?.nome||'—';
+// vendedores e funcionários (coleção equipe)
+const equipeNome=id=>byId('equipe',id)?.nome||'—';
+// favorecido de um lançamento: cliente/fornecedor ou alguém da equipe
+const favNome=x=>x.parceiroId?parcNome(x.parceiroId):x.equipeId?equipeNome(x.equipeId):'';
 
 function loadLocal(){try{const raw=localStorage.getItem('3struza-erp');if(raw){const o=JSON.parse(raw);COLS.forEach(c=>S[c]=o[c]||[])}}catch(e){}}
 function saveLocal(){try{localStorage.setItem('3struza-erp',JSON.stringify(S))}catch(e){}}
@@ -35,4 +39,4 @@ async function del(col,id){
 }
 let rq=null;function schedule(){if(rq)return;rq=requestAnimationFrame(()=>{rq=null;render()})}
 
-export {COLS,S,DEF_CFG,cfg,byId,contaNome,parcNome,loadLocal,saveLocal,upsertLocal,put,del,rq,schedule};
+export {COLS,S,DEF_CFG,cfg,byId,contaNome,parcNome,equipeNome,favNome,loadLocal,saveLocal,upsertLocal,put,del,rq,schedule};
