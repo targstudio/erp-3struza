@@ -1,15 +1,15 @@
-import {byId,contaNome,parcNome} from '../dados.js';
+import {byId,contaNome,equipeNome,parcNome} from '../dados.js';
 import {UI} from '../estado.js';
 import {pgTxt} from '../forms/pagamento.js';
 import {modal} from '../modal.js';
-import {EMB,FORMA,FRETE,TIPOCONTA,codVenda} from '../regras.js';
+import {embNome,FORMA,FRETE,TIPOCONTA,codVenda} from '../regras.js';
 import {render} from '../render.js';
 import {MODE,SB} from '../sync.js';
-import {brl,esc,fd,fkg} from '../util.js';
+import {brl,esc,fd,fkg,fnum,num} from '../util.js';
 
 /* ---------- Histórico de alterações ---------- */
 const HIST={rows:[],loaded:false,loading:false,more:false,err:''};
-const COLNOME={contas:'Conta de saldo',parceiros:'Cadastro',movimentos:'Caixa',compras:'Compra',vendas:'Venda',titulos:'Conta a pagar/receber',ajustes:'Ajuste de estoque',config:'Configurações',orcamentos:'Orçamento',adiantamentos:'Adiantamento de cliente',trocas:'Troca de cheque devolvido'};
+const COLNOME={contas:'Conta de saldo',parceiros:'Cadastro',movimentos:'Caixa',compras:'Compra',vendas:'Venda',titulos:'Conta a pagar/receber',ajustes:'Ajuste de estoque',config:'Configurações',orcamentos:'Orçamento',adiantamentos:'Adiantamento de cliente',trocas:'Troca de cheque devolvido',equipe:'Vendedor / funcionário'};
 const histBtn=(col,id)=>MODE==='supa'?`<button class="btn sm" data-act="hist" data-col="${col}" data-id="${id}" title="Histórico deste registro" aria-label="Histórico"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></button>`:'';
 async function loadHist(reset){
   if(MODE!=='supa'||HIST.loading)return;HIST.loading=true;if(reset){HIST.rows=[];HIST.more=false}
@@ -21,7 +21,7 @@ async function loadHist(reset){
   if(error){HIST.err=/historico/.test(error.message||'')?'missing':error.message;render();return}
   HIST.err='';HIST.rows.push(...data);HIST.more=data.length===100;render();
 }
-const LBL={nome:'Nome',tipo:'Tipo',detalhe:'Detalhe',saldoInicial:'Saldo inicial',ativo:'Ativa',valor:'Valor',data:'Data',descricao:'Descrição',categoria:'Categoria',contaId:'Conta',contaDestinoId:'Conta destino',parceiroId:'Cliente/fornecedor',vencimento:'Vencimento',pago:'Pago',pagoEm:'Pago em',valorPago:'Valor pago',itens:'Itens',total:'Total',totalKg:'Peso total',forma:'Forma de pagamento',frete:'Frete',impostoPct:'Impostos (%)',margemAlvo:'Margem desejada (%)',totalMat:'Total do material',pagamentos:'Contas do pagamento',parcelas:'Parcelas',primeiroVenc:'1º vencimento',numero:'Número',documento:'CPF/CNPJ',telefone:'Telefone',email:'E-mail',cidade:'Cidade',uf:'UF',endereco:'Endereço',fornecedor:'Fornecedor',cliente:'Cliente',obs:'Observações',natureza:'Natureza',modo:'Lançamento',parcela:'Parcela',pessoa:'Pessoa',sentido:'Sentido',kg:'Peso',qtd:'Quantidade',pesoUn:'Peso embalagem',embalagem:'Embalagem',cor:'Cor',custoKg:'Custo/kg',motivo:'Motivo',permutaDesc:'Troca/permuta',tipos:'Tipos de material',cores:'Cores',catPagar:'Categorias a pagar',catReceber:'Categorias a receber',pesoSaco:'Peso do saco',pesoBag:'Peso do big bag',validade:'Válido até',condicao:'Condição de pagamento',vendaId:'Venda',usoAdiant:'Abatido do adiantamento',orcamentoId:'Orçamento',desconto:'Desconto',descontoPct:'Desconto (%)'};
+const LBL={nome:'Nome',tipo:'Tipo',detalhe:'Detalhe',saldoInicial:'Saldo inicial',ativo:'Ativa',valor:'Valor',data:'Data',descricao:'Descrição',categoria:'Categoria',contaId:'Conta',contaDestinoId:'Conta destino',parceiroId:'Cliente/fornecedor',equipeId:'Vendedor/funcionário',comissao:'Comissão do vendedor',freq:'Frequência',embalagens:'Embalagens',vendedor:'Vendedor',funcionario:'Funcionário',salario:'Salário',comissaoKg:'Comissão (centavos/kg)',vencimento:'Vencimento',pago:'Pago',pagoEm:'Pago em',valorPago:'Valor pago',itens:'Itens',total:'Total',totalKg:'Peso total',forma:'Forma de pagamento',frete:'Frete',impostoPct:'Impostos (%)',margemAlvo:'Margem desejada (%)',totalMat:'Total do material',pagamentos:'Contas do pagamento',parcelas:'Parcelas',primeiroVenc:'1º vencimento',numero:'Número',documento:'CPF/CNPJ',telefone:'Telefone',email:'E-mail',cidade:'Cidade',uf:'UF',endereco:'Endereço',fornecedor:'Fornecedor',cliente:'Cliente',obs:'Observações',natureza:'Natureza',modo:'Lançamento',parcela:'Parcela',pessoa:'Pessoa',sentido:'Sentido',kg:'Peso',qtd:'Quantidade',pesoUn:'Peso embalagem',embalagem:'Embalagem',cor:'Cor',custoKg:'Custo/kg',motivo:'Motivo',permutaDesc:'Troca/permuta',tipos:'Tipos de material',cores:'Cores',catPagar:'Categorias a pagar',catReceber:'Categorias a receber',pesoSaco:'Peso do saco',pesoBag:'Peso do big bag',validade:'Válido até',condicao:'Condição de pagamento',vendaId:'Venda',usoAdiant:'Abatido do adiantamento',orcamentoId:'Orçamento',desconto:'Desconto',descontoPct:'Desconto (%)'};
 const SKIP=new Set(['criadoEm','seqDia','grupo','ref','movimentoId','exemplo','totalParcelas']);
 const MONEY=new Set(['saldoInicial','valor','valorPago','total','custoKg','precoKg','usoAdiant','desconto']);
 function fmtVal(k,v){
@@ -45,7 +45,11 @@ function fmtVal(k,v){
   if(k==='sentido')return v==='saida'?'Saída':'Entrada';
   if(k==='natureza')return v==='fixa'?'Fixa':'Variável';
   if(k==='modo')return {unica:'Uma vez',recorrente:'Recorrente',parcelada:'Parcelado'}[v]||v;
-  if(k==='embalagem')return EMB[v]||v;
+  if(k==='embalagem')return embNome(v);
+  if(k==='equipeId')return equipeNome(v);
+  if(k==='comissao'&&v)return v.valor?`${equipeNome(v.equipeId)} · ${fnum(v.centavosKg,2)} centavos/kg × ${fkg(v.kg)} = ${brl(v.valor)}${v.pagarEm?' · pagar em '+fd(v.pagarEm):''}`:'—';
+  if(k==='freq')return v==='semanal'?'Semanal':'Mensal';
+  if(k==='embalagens'&&Array.isArray(v))return v.filter(e=>e.ativo!==false).map(e=>e.nome+(num(e.peso)?' '+fkg(e.peso):'')).join(', ');
   if(k==='itens'&&Array.isArray(v))return v.map(i=>`${i.tipo} ${i.cor} ${fkg(i.kg)} a ${brl(i.precoKg)}/kg`).join('; ');
   if(Array.isArray(v))return v.join(', ');
   if(typeof v==='object')return JSON.stringify(v);
@@ -56,6 +60,7 @@ function descReg(col,d){
   switch(col){
     case 'contas':return `Conta “${d.nome}”`;
     case 'parceiros':return d.nome||'';
+    case 'equipe':return [d.vendedor&&'Vendedor',d.funcionario&&'Funcionário'].filter(Boolean).join(' e ')+' '+(d.nome||'');
     case 'movimentos':return `${d.tipo==='entrada'?'Entrada':d.tipo==='saida'?'Saída':'Transferência'} de ${brl(d.valor)} · ${d.descricao||''}`;
     case 'compras':return `Compra #${d.numero} · ${parcNome(d.parceiroId)} · ${brl(d.total)}`;
     case 'vendas':return `Venda ${codVenda(d)} · ${parcNome(d.parceiroId)} · ${brl(d.total)}`;

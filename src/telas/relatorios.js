@@ -1,4 +1,4 @@
-import {S,byId,contaNome,parcNome} from '../dados.js';
+import {S,byId,contaNome,equipeNome,parcNome} from '../dados.js';
 import {UI,monthCtl,perCtl,periodo} from '../estado.js';
 import {custoItem,custosMedios,fatorDesc,margemVenda,porMaterial,statusT} from '../regras.js';
 import {baixarCSVLinhas,slug} from './caixa.js';
@@ -26,13 +26,22 @@ function relDados(){
   const matsDe=(ops,pid)=>porMaterial(ops.filter(x=>x.parceiroId===pid));
   const despT=[...desp.values()].reduce((a,v)=>a+v,0),recT=[...rec.values()].reduce((a,v)=>a+v,0);
   if(UI.per==='ano')label=UI.mes.slice(0,4);
+  const equipe=equipeDados(dentro,vendas);
   return{label,ini,fim,vendas,compras,receita:r2(receita),custo:r2(custo),margem:r2(receita-custo),semCusto,despT:r2(despT),recT:r2(recT),resultado:r2(receita-custo+recT-despT),
     mat:[...mat.values()].map(e=>({...e,margem:e.receita-e.custo})).sort((a,b)=>b.receita-a.receita),
     precos,
     cli:[...cli].map(([id,e])=>({nome:parcNome(id),...e,mats:matsDe(vendas,id)})).sort((a,b)=>b.total-a.total),
     forn:[...forn].map(([id,e])=>({nome:parcNome(id),...e,mats:matsDe(compras,id)})).sort((a,b)=>b.total-a.total),
-    desp:[...desp].sort((a,b)=>b[1]-a[1]),rec:[...rec].sort((a,b)=>b[1]-a[1])};
+    desp:[...desp].sort((a,b)=>b[1]-a[1]),rec:[...rec].sort((a,b)=>b[1]-a[1]),equipe};
 }
+// pago a cada vendedor/funcionário no período (pelo caixa): salário, comissão e outros (vale etc.),
+// mais a comissão gerada pelas vendas do período (paga ou não)
+function equipeDados(dentro,vendas){const m=new Map();const get=id=>{if(!m.has(id))m.set(id,{id,salario:0,comissao:0,outros:0,gerada:0,kg:0});return m.get(id)};
+  S.movimentos.filter(x=>x.tipo==='saida'&&!x.pendente&&dentro(x)).forEach(x=>{const t=x.ref?.col==='titulos'?byId('titulos',x.ref.id):null;const id=x.equipeId||t?.equipeId;if(!id)return;
+    const cat=x.categoria||t?.categoria||'';const e=get(id);const v=num(x.valor);
+    if(t?.ref?.comissao||/comiss/i.test(cat))e.comissao+=v;else if(/sal[aá]rio/i.test(cat))e.salario+=v;else e.outros+=v});
+  vendas.forEach(v=>{const c=v.comissao;if(!c?.equipeId||!num(c.valor))return;const e=get(c.equipeId);e.gerada+=num(c.valor);e.kg+=num(c.kg)});
+  return[...m.values()].map(e=>({...e,nome:equipeNome(e.id),total:r2(e.salario+e.comissao+e.outros)})).sort((a,b)=>b.total-a.total||a.nome.localeCompare(b.nome))}
 const matsTxt=ms=>ms.map(m=>`<div style="white-space:nowrap">${esc(m.tipo)} <span class="muted">${fkg(m.kg)} ·</span> ${brl(m.medio)}/kg</div>`).join('');
 const pct=(a,b)=>b?fnum(a/b*100,1)+'%':'—';
 function vRelatorios(){
@@ -55,7 +64,11 @@ function vRelatorios(){
   <div class="grid two">
   ${card('Despesas por categoria','desp',['Categoria','Pago no caixa','% das despesas'],d.desp.map(([k,v])=>[esc(k),brl(v),pct(v,d.despT)]),['Total',brl(d.despT),''])}
   ${card('Outras receitas','rec',['Categoria','Recebido no caixa'],d.rec.map(([k,v])=>[esc(k),brl(v)]),['Total',brl(d.recT)])}
-  </div>`};
+  </div>
+  ${(q=>card('Pagamentos a vendedores e funcionários','equipe',['Pessoa','Salário pago','Comissão paga','Outros (vales etc.)','Total pago','Comissão gerada nas vendas','PP grão vendido'],
+    q.map(e=>[esc(e.nome),e.salario?brl(e.salario):'—',e.comissao?brl(e.comissao):'—',e.outros?brl(e.outros):'—',`<b>${brl(e.total)}</b>`,e.gerada?brl(e.gerada):'—',e.kg?fkg(e.kg):'—']),
+    ['Total',...['salario','comissao','outros','total','gerada'].map(k=>brl(q.reduce((a,e)=>a+e[k],0))),fkg(q.reduce((a,e)=>a+e.kg,0))]))(d.equipe)}
+  <p class="hint" style="margin:-4px 0 0">Pagamentos à equipe contam pela data em que saíram do caixa. A comissão gerada conta pela data da venda, mesmo que ainda não tenha sido paga.</p>`};
 }
 function csvRel(k){const d=relDados();const f=fnum;let l;
   if(k==='mat')l=[['Material','Cor','Peso vendido (kg)','Vendas','Custo','Margem']].concat(d.mat.map(e=>[e.tipo,e.cor,f(e.kg),f(e.receita),f(e.custo),f(e.margem)]));
@@ -64,6 +77,7 @@ function csvRel(k){const d=relDados();const f=fnum;let l;
   if(k==='cli')l=[['Cliente','Vendas','Material','Peso (kg)','Total','Margem']].concat(d.cli.map(e=>[e.nome,e.n,mt(e.mats),f(e.kg),f(e.total),f(e.margem)]));
   if(k==='forn')l=[['Fornecedor','Compras','Material','Peso (kg)','Total']].concat(d.forn.map(e=>[e.nome,e.n,mt(e.mats),f(e.kg),f(e.total)]));
   if(k==='desp')l=[['Categoria','Pago']].concat(d.desp.map(([c,v])=>[c,f(v)]));
+  if(k==='equipe')l=[['Pessoa','Salário pago','Comissão paga','Outros','Total pago','Comissão gerada nas vendas','PP grão vendido (kg)']].concat(d.equipe.map(e=>[e.nome,f(e.salario),f(e.comissao),f(e.outros),f(e.total),f(e.gerada),f(e.kg)]));
   if(k==='rec')l=[['Categoria','Recebido']].concat(d.rec.map(([c,v])=>[c,f(v)]));
   baixarCSVLinhas(l,`relatorio-${k}-${slug(d.label)}.csv`)}
 function csvTit(lado){const rows=UI.titRows||[];

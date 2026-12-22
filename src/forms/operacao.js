@@ -1,9 +1,11 @@
 import {comCheque,parear} from '../cheques.js';
-import {S,byId,cfg,del,parcNome,put} from '../dados.js';
+import {S,byId,cfg,del,equipeNome,parcNome,put} from '../dados.js';
+import {equipeAtiva,equipeOpts} from './equipe.js';
+import {formBaixa} from './titulo.js';
 import {pgBox,pgCollect,pgInit,pgMount,pgTxt} from './pagamento.js';
 import {parcFields} from './parceiro.js';
 import {ask,contaOpts,defaultConta,fv,modal,opt,toast} from '../modal.js';
-import {MEIO_PRAZO,PRAZO_DE,PRAZO,AVISTA,EMB,FORMA,FORMA_AUTO,FRETE,MEIO,creditoCliente,custosMedios,dispMat,faltaEstoque,genTitulos,linked,margemVenda,proximoNumero,removeLinked,ultImposto,seqDia,proximoSeqDia,codVenda,rotOp} from '../regras.js';
+import {MEIO_PRAZO,PRAZO_DE,PRAZO,AVISTA,embOpts,embPadrao,embPeso,ehGrao,kgGrao,valorComissao,comissaoTit,removeComissao,FORMA,FORMA_AUTO,FRETE,MEIO,creditoCliente,custosMedios,dispMat,faltaEstoque,genTitulos,linked,margemVenda,proximoNumero,removeLinked,ultImposto,seqDia,proximoSeqDia,codVenda,rotOp} from '../regras.js';
 import {$,addDays,addMonths,brl,esc,fd,fkg,fnum,nid,num,r2,today} from '../util.js';
 
 /* --- compra / venda / orçamento ---
@@ -13,7 +15,7 @@ function formOp(col,id,pre={}){
   const isC=col==='compras',isO=col==='orcamentos';const c=cfg();
   const orc=!id&&pre.orcId?byId('orcamentos',pre.orcId):null;
   const o=id?byId(col,id):orc?{data:today(),forma:'pix',parceiroId:orc.parceiroId,itens:orc.itens,frete:orc.frete,desconto:orc.desconto,descontoPct:orc.descontoPct,impostoPct:orc.impostoPct,margemAlvo:orc.margemAlvo,obs:orc.obs,parcelas:1,primeiroVenc:addDays(today(),30)}
-    :{data:today(),forma:'pix',itens:[{tipo:c.tipos[0],cor:c.cores[0],embalagem:'bigbag',qtd:1,pesoUn:c.pesoBag,kg:c.pesoBag,precoKg:''}],parcelas:1,primeiroVenc:addDays(today(),30),...(isO?{validade:addDays(today(),7)}:{})};
+    :{data:today(),forma:'pix',itens:[{tipo:c.tipos[0],cor:c.cores[0],embalagem:embPadrao().id,qtd:1,pesoUn:embPadrao().peso,kg:embPadrao().peso,precoKg:''}],parcelas:1,primeiroVenc:addDays(today(),30),...(isO?{validade:addDays(today(),7)}:{})};
   const nome=isC?'compra':isO?'orçamento':'venda';
   const parcs=S.parceiros.slice().sort((a,b)=>(isC?(b.fornecedor-a.fornecedor):(b.cliente-a.cliente))||a.nome.localeCompare(b.nome));
   let itens=(o.itens||[]).map(i=>({...i}));
@@ -43,6 +45,13 @@ function formOp(col,id,pre={}){
       <div class="row"><label class="fl">Impostos (% sobre a venda)<input name="impostoPct" id="oImp" inputmode="decimal" value="${o.impostoPct!=null&&o.impostoPct!==''?fnum(o.impostoPct,2):(ultImposto()||'')}" placeholder="0"></label>
         <label class="fl">Margem desejada (%)<input name="margemAlvo" id="oMargem" inputmode="decimal" value="${o.margemAlvo!=null&&o.margemAlvo!==''?fnum(o.margemAlvo,2):''}" placeholder="Ex.: 20"></label></div>
       <div id="lucroBox"></div></div>`}
+    ${col==='vendas'?(()=>{const cm=o.comissao||{};const tc=id?comissaoTit(id):null;const vs=equipeAtiva('vendedor');return `<div class="box" id="comBox"><div class="hint" style="font-weight:600">Comissão do vendedor (só sobre o PP grão)</div>
+      ${tc?.pago?`<div class="banner" style="margin:0">Comissão já paga em ${fd(tc.pagoEm)} (${brl(tc.valorPago||tc.valor)}). Para mudar o vendedor ou o valor, estorne o pagamento em Contas a pagar.</div>`:''}
+      ${vs.length||cm.equipeId?`<div class="row"><label class="fl">Vendedor<select name="comVend" id="comVend">${equipeOpts(cm.equipeId||'','vendedor','Sem comissão')}</select></label>
+        <label class="fl">Centavos por kg de grão<input name="comCent" id="comCent" inputmode="decimal" value="${num(cm.centavosKg)?fnum(cm.centavosKg,2):''}" placeholder="Ex.: 5"></label></div>
+      <div class="row" id="comRow2"><label class="fl">Pagar a comissão em<input type="date" name="comData" id="comData" value="${cm.pagarEm||addDays(addMonths((o.data||today()).slice(0,7)+'-01',1),4)}"></label>
+        <div class="fl" style="justify-content:flex-end"><label style="display:flex;gap:6px;align-items:center;font-weight:400"><input type="checkbox" name="comLancar" ${cm.equipeId?(cm.lancar!==false||tc?'checked':''):'checked'}> Lançar já em Contas a pagar ao salvar a venda</label></div></div>
+      <span class="hint" id="comHint"></span>`:`<span class="hint">Nenhum vendedor cadastrado. Cadastre em <button type="button" class="link" data-go="cadastros" data-v="vendedor">Cadastros → Vendedores</button>.</span>`}</div>`})():''}
     ${isO?`<div class="box"><div class="hint" style="font-weight:600">Condições do orçamento</div>
       <div class="row"><label class="fl">Válido até<input type="date" name="validade" value="${o.validade||''}"></label><label class="fl">Condição de pagamento<input name="condicao" value="${esc(o.condicao||'')}" placeholder="Ex.: PIX à vista na retirada"></label></div>
       <span class="hint">O orçamento não mexe no estoque nem no caixa. Quando o cliente pagar, use “Virar venda” na lista de orçamentos.</span></div>`:''}
@@ -59,7 +68,7 @@ function formOp(col,id,pre={}){
     const tb=$('#itRows');
     const drawRows=()=>{tb.innerHTML=itens.map((it,i)=>{const av=!isC?dispMat(it.tipo,it.cor,id):null;return `<tr data-i="${i}">
       <td data-l="Tipo de material"><select data-k="tipo">${opt(c.tipos,it.tipo)}</select></td><td data-l="Cor"><select data-k="cor">${opt(c.cores,it.cor)}</select></td>
-      <td data-l="Embalagem"><select data-k="embalagem">${Object.entries(EMB).map(([k,l])=>`<option value="${k}" ${it.embalagem===k?'selected':''}>${l}</option>`).join('')}</select></td>
+      <td data-l="Embalagem"><select data-k="embalagem">${embOpts(it.embalagem)}</select></td>
       <td data-l="Qtd."><input data-k="qtd" inputmode="decimal" value="${it.embalagem==='granel'?'':fnum(num(it.qtd))}" ${it.embalagem==='granel'?'disabled':''}></td>
       <td data-l="Peso emb. (kg)"><input data-k="pesoUn" inputmode="decimal" value="${it.embalagem==='granel'?'':fnum(num(it.pesoUn))}" ${it.embalagem==='granel'?'disabled':''}></td>
       <td data-l="Peso total (kg)"><input data-k="kg" inputmode="decimal" value="${fnum(num(it.kg))}">${av!==null?`<div class="avail ${av<num(it.kg)?'low':''}">Em estoque: ${fkg(av)}<span class="muted"> (${esc(it.tipo)} ${esc(it.cor)}, todas as embalagens)</span></div>`:''}</td>
@@ -70,7 +79,7 @@ function formOp(col,id,pre={}){
       $('#totLine').innerHTML=`<div><span>Peso total</span>${fkg(kgT)}</div><div><span>Média</span>${kgT?brl((t-d)/kgT)+'/kg':'—'}</div>${fc||d?`<div><span>Itens</span>${brl(t)}</div>`:''}${d?`<div><span>Desconto</span>− ${brl(d)}</div>`:''}${fc?`<div><span>Frete</span>${brl(fc)}</div>`:''}<div><span>Total</span>${brl(t-d+fc)}</div>`;
       if(!isC){const dh=$('#descHint');const pct=descPct();dh.classList.toggle('neg',d>t+0.005||pct>=100);
         dh.textContent=d>t+0.005||pct>=100?'O desconto não pode ser maior que o total dos itens.':d?(f.elements.descTipo.value==='pct'?`${fnum(pct,2)}% = ${brl(d)} de desconto.`:`${brl(d)} = ${t?fnum(d/t*100,2):'0'}% do total dos itens.`)+' O cliente paga '+brl(Math.max(0,t-d))+'.':'Abatido do total dos itens. O cliente paga o total com desconto, e o lucro e o preço médio já consideram o desconto.'}
-      if(!isC)lucro();
+      if(!isC)lucro();if(col==='vendas')comInfo();
       tb.querySelectorAll('tr').forEach(tr=>{const it=itens[+tr.dataset.i];tr.querySelector('[data-sub]').textContent=brl(num(it.kg)*num(it.precoKg))});credPrev();if($('#pgInfo')){pgInfo();if(f.elements.forma)fp()}};
     // frete e lucro (só na venda)
     const freteTipo=()=>isC?'nenhum':(f.elements.freteTipo.value||'nenhum');
@@ -95,15 +104,19 @@ function formOp(col,id,pre={}){
         <div style="display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--line);margin-top:4px;padding-top:6px;font-size:16px"><span><b>Lucro da venda</b></span><b class="num ${m.margem<0?'neg':'pos'}">${brl(m.margem)} <span style="font-size:13px">${T?'· '+fnum(m.margem/T*100,1)+'%':''}</span></b></div>
         ${m.semCusto?'<div class="hint">* Algum material ainda não tem custo (sem compra ou ajuste com custo/kg).</div>':''}${sug}</div>`;
       const ap=$('#aplPreco');if(ap)ap.onclick=()=>{itens[0].precoKg=+ap.dataset.p;drawRows()}};
+    // comissão: kg de PP grão × centavos por kg
+    const comInfo=()=>{const box=$('#comBox');if(!box)return;const kg=kgGrao(itens.map(i=>({...i,kg:num(i.kg)})));const vs=f.elements.comVend;
+      box.hidden=kg<=0&&!(vs&&vs.value);if(!vs)return;const on=!!vs.value;$('#comRow2').hidden=!on;f.elements.comCent.disabled=!on;
+      const cent=num(fv(f,'comCent'));$('#comHint').textContent=!on?'Escolha o vendedor para calcular a comissão.':kg<=0?'Esta venda não tem PP grão: a comissão fica zerada.':`${fkg(kg)} de PP grão × ${fnum(cent,2)} centavos = ${brl(valorComissao(kg,cent))} de comissão.`};
     const credPrev=()=>{const n=Math.max(1,parseInt(fv(f,'parcelas'))||1);const ent=num(fv(f,'entrada'));const t=totalVenda()-ent-(isC||isO?0:num(fv(f,'usoAdiant')));const v=fv(f,'primeiroVenc')||today();
       $('#credPrev').textContent=t>0?`${ent>0?'Entrada de '+brl(ent)+' no caixa + ':''}${n}x de cerca de ${brl(t/n)} · ${isC?'vai para Contas a pagar':'vai para Contas a receber'} de ${fd(v)} até ${fd(addMonths(v,n-1))}`:''};
     tb.addEventListener('input',e=>{const tr=e.target.closest('tr');if(!tr)return;const it=itens[+tr.dataset.i];const k=e.target.dataset.k;
       if(k==='qtd'||k==='pesoUn'||k==='kg'||k==='precoKg'){it[k]=e.target.value;if(k==='qtd'||k==='pesoUn'){it.kg=r2(num(it.qtd)*num(it.pesoUn));tr.querySelector('[data-k=kg]').value=fnum(it.kg)}
         if(!isC&&(k!=='precoKg')){const av=tr.querySelector('.avail');if(av)av.classList.toggle('low',dispMat(it.tipo,it.cor,id)<num(it.kg))}totals()}});
     tb.addEventListener('change',e=>{const tr=e.target.closest('tr');if(!tr)return;const it=itens[+tr.dataset.i];const k=e.target.dataset.k;
-      if(k==='tipo'||k==='cor'||k==='embalagem'){it[k]=e.target.value;if(k==='embalagem'){if(it.embalagem==='granel'){it.qtd=0;it.pesoUn=0}else{it.pesoUn=it.embalagem==='saco'?c.pesoSaco:c.pesoBag;it.qtd=it.qtd||1;it.kg=r2(num(it.qtd)*num(it.pesoUn))}}drawRows()}});
+      if(k==='tipo'||k==='cor'||k==='embalagem'){it[k]=e.target.value;if(k==='embalagem'){if(it.embalagem==='granel'){it.qtd=0;it.pesoUn=0}else{it.pesoUn=embPeso(it.embalagem);it.qtd=it.qtd||1;it.kg=r2(num(it.qtd)*num(it.pesoUn))}}drawRows()}});
     tb.addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(b){itens.splice(+b.dataset.rm,1);drawRows()}});
-    $('#addIt').onclick=()=>{const l=itens[itens.length-1]||{};itens.push({tipo:l.tipo||c.tipos[0],cor:c.cores[0],embalagem:l.embalagem||'bigbag',qtd:1,pesoUn:l.pesoUn||c.pesoBag,kg:l.pesoUn||c.pesoBag,precoKg:l.precoKg||''});drawRows()};
+    $('#addIt').onclick=()=>{const l=itens[itens.length-1]||{};itens.push({tipo:l.tipo||c.tipos[0],cor:c.cores[0],embalagem:l.embalagem||embPadrao().id,qtd:1,pesoUn:l.pesoUn||embPadrao().peso,kg:l.pesoUn||embPadrao().peso,precoKg:l.precoKg||''});drawRows()};
     // crédito do cliente usado na venda: abate do valor à vista (ou do que vai a prazo)
     const pid=()=>fv(f,'parceiroId');const credDisp=()=>isC||isO||pid()==='__novo'||!pid()?0:creditoCliente(pid(),id);
     const uso=()=>isC||isO||f.elements.forma.value==='permuta'?0:r2(num(fv(f,'usoAdiant')));
@@ -118,6 +131,8 @@ function formOp(col,id,pre={}){
     $('#oParc').addEventListener('change',e=>{$('#novoParc').hidden=e.target.value!=='__novo';fp();pgInfo()});
     if(!isC&&!isO){$('#oUso').addEventListener('input',()=>{fp();pgInfo();credPrev()});
       $('#usoTudo').onclick=()=>{const t=f.elements.forma.value==='credito'?totalVenda()-num(fv(f,'entrada')):totalVenda();$('#oUso').value=fnum(Math.max(0,Math.min(credDisp(),r2(t))));fp();pgInfo();credPrev()}}
+    if(f.elements.comVend){f.elements.comVend.addEventListener('change',()=>{const e=byId('equipe',f.elements.comVend.value);if(e&&num(e.comissaoKg))f.elements.comCent.value=fnum(e.comissaoKg,2);comInfo()});
+      f.elements.comCent.addEventListener('input',comInfo)}
     fp();drawRows();PG.draw();
   },onSubmit:async f=>{
     let parceiroId=fv(f,'parceiroId');
@@ -141,6 +156,12 @@ function formOp(col,id,pre={}){
       desconto=pct?r2(totalMat*dv/100):r2(dv);descontoPct=pct&&dv?dv:'';
       if(desconto>0&&desconto>=totalMat-0.005)throw`O desconto (${brl(desconto)}) precisa ser menor que o total dos itens (${brl(totalMat)}).`}
     const total=r2(totalMat-desconto);
+    // comissão do vendedor (só vendas): centavos por kg de PP grão
+    let comissao=null;const comT=col==='vendas'&&id?comissaoTit(id):null;
+    if(col==='vendas'&&f.elements.comVend?.value){const cent=num(fv(f,'comCent'));if(cent<=0)throw'Informe a comissão em centavos por kg (ou escolha “Sem comissão”).';
+      const kg=kgGrao(its);const pagarEm=fv(f,'comData');if(!pagarEm)throw'Informe quando a comissão vai ser paga.';
+      comissao={equipeId:f.elements.comVend.value,centavosKg:cent,kg,valor:valorComissao(kg,cent),pagarEm,lancar:f.elements.comLancar.checked};if(!comissao.valor)comissao=null}
+    if(comT?.pago&&(!comissao||comissao.equipeId!==comT.equipeId||Math.abs(comissao.valor-num(comT.valor))>0.005))throw`A comissão desta venda já foi paga em ${fd(comT.pagoEm)}. Estorne o pagamento em Contas a pagar antes de mudar o vendedor ou o valor.`;
     let novoParc=null;
     if(parceiroId==='__novo'){const nome=fv(f,'np_nome');if(!nome)throw'Informe o nome do novo cadastro.';parceiroId=nid();
       novoParc={id:parceiroId,nome,pessoa:f.elements.np_pessoa.value,documento:fv(f,'np_documento'),fornecedor:isC,cliente:!isC}}
@@ -194,7 +215,7 @@ function formOp(col,id,pre={}){
     const numero=id?o.numero:await proximoNumero(col);
     // venda: sequência do dia; muda só se a data mudar
     const seq=isC?undefined:(id&&o.data===data?seqDia(o):proximoSeqDia(data,opId));
-    const rec={...o,id:opId,numero,...(isC?{}:{seqDia:seq}),data,parceiroId,itens:its,total,totalKg,forma:formaRec,contaId,pagamentos,entrada,parcelas,prazoMeio,...(isC?{}:{totalMat,desconto,descontoPct,frete,impostoPct,margemAlvo,usoAdiant,...(orc?{orcamentoId:orc.id}:{})}),primeiroVenc,permutaDesc:forma==='permuta'?fv(f,'permutaDesc'):'',obs:fv(f,'obs'),criadoEm:o.criadoEm||Date.now()};
+    const rec={...o,id:opId,numero,...(isC?{}:{seqDia:seq}),data,parceiroId,itens:its,total,totalKg,forma:formaRec,contaId,pagamentos,entrada,parcelas,prazoMeio,...(isC?{}:{totalMat,desconto,descontoPct,frete,impostoPct,margemAlvo,usoAdiant,comissao,...(orc?{orcamentoId:orc.id}:{})}),primeiroVenc,permutaDesc:forma==='permuta'?fv(f,'permutaDesc'):'',obs:fv(f,'obs'),criadoEm:o.criadoEm||Date.now()};
     await put(col,rec);
     const pn=parcNome(parceiroId)!=='—'?parcNome(parceiroId):(novoParc?.nome||'');
     const desc=`${rotOp(col,rec)} · ${pn}`;
@@ -229,17 +250,31 @@ function formOp(col,id,pre={}){
     for(const [i,pg] of caixaPgs.entries()){const m0=pares[i];
       await put('movimentos',comCheque({...(m0||{id:nid(),criadoEm:Date.now()}),tipo:isC?'saida':'entrada',data,valor:pg.valor,contaId:pg.contaId,descricao:desc+` (${forma==='credito'?'entrada · ':''}${pgTxt(pg,isC)})`+(caixaPgs.length>1?` ${i+1}/${caixaPgs.length}`:''),meio:pg.meio,cheque:pg.cheque||null,categoria,parceiroId,ref:{col,id:opId}},m0))}
     for(const m of sobra)await del('movimentos',m.id);
+    if(col==='vendas')await syncComissao(rec,pn);
     // orçamento que virou venda fica marcado como vendido
     if(orc)await put('orcamentos',{...orc,vendaId:opId});
     toast(`${rotOp(col,rec)} salva`);
   }});
 }
+// conta a pagar da comissão: criada ao fechar a venda (se pedir), atualizada na edição; paga continua como está
+async function syncComissao(v,pn=parcNome(v.parceiroId)){const c=v.comissao,t=comissaoTit(v.id);
+  if(!c){if(t&&!t.pago)await removeComissao(v.id);return}
+  if(!t&&!c.lancar)return;
+  if(t&&!t.pago&&!c.lancar){await removeComissao(v.id);return}
+  const desc=`Comissão ${equipeNome(c.equipeId)} · ${rotOp('vendas',v)} · ${pn} · ${fkg(c.kg)} de grão`;
+  if(t?.pago){if(t.descricao!==desc)await put('titulos',{...t,descricao:desc});return}
+  await put('titulos',{...(t||{id:nid(),grupo:nid(),criadoEm:Date.now()}),lado:'pagar',modo:'unica',parcela:1,totalParcelas:1,descricao:desc,equipeId:c.equipeId,parceiroId:'',categoria:'Comissões',natureza:'variavel',vencimento:c.pagarEm,valor:c.valor,pago:false,ref:{col:'vendas',id:v.id,comissao:true}})}
+// "Pagar comissão" na lista de vendas: lança em contas a pagar (se ainda não está) e abre o pagamento
+async function pagarComissao(vendaId){const v=byId('vendas',vendaId);if(!v?.comissao)return;
+  if(!comissaoTit(vendaId))await syncComissao({...v,comissao:{...v.comissao,lancar:true}});
+  if(!v.comissao.lancar)await put('vendas',{...v,comissao:{...v.comissao,lancar:true}});
+  const t=comissaoTit(vendaId);if(t&&!t.pago)formBaixa(t.id)}
 async function delOp(col,id){
   const o=byId(col,id);
   if(col==='orcamentos'){if(await ask('Excluir orçamento',`Excluir o orçamento nº ${o.numero} de ${fd(o.data)} (${brl(o.total)})? Não mexe no estoque nem no caixa${o.vendaId&&byId('vendas',o.vendaId)?'; a venda feita a partir dele continua':''}.`,[{label:'Excluir',cls:'danger',v:true}])){await del(col,id);toast('Excluído')}return}
   const{tit,mov}=linked(id);
-  const ok=await ask(`Excluir ${rotOp(col,o).toLowerCase()}`,`Excluir a ${col==='compras'?'compra':'venda'} de ${fd(o.data)} (${brl(o.total)})? O estoque será recalculado${mov.length?`, ${mov.length} lançamento(s) de caixa`:''}${tit.length?`${mov.length?' e':','} ${tit.length} parcela(s)`:''} também serão removidos.`,[{label:'Excluir',cls:'danger',v:true}]);
-  if(!ok)return;await removeLinked(id);await del(col,id);toast('Excluído');
+  const ok=await ask(`Excluir ${rotOp(col,o).toLowerCase()}`,`Excluir a ${col==='compras'?'compra':'venda'} de ${fd(o.data)} (${brl(o.total)})? O estoque será recalculado${mov.length?`, ${mov.length} lançamento(s) de caixa`:''}${tit.length?`${mov.length?' e':','} ${tit.length} parcela(s)`:''} também serão removidos${comissaoTit(id)?`, junto com a comissão do vendedor${comissaoTit(id).pago?' (já paga: o pagamento sai do caixa)':''}`:''}.`,[{label:'Excluir',cls:'danger',v:true}]);
+  if(!ok)return;await removeLinked(id);if(col==='vendas')await removeComissao(id);await del(col,id);toast('Excluído');
 }
 
-export {formOp,delOp};
+export {formOp,delOp,syncComissao,pagarComissao};
